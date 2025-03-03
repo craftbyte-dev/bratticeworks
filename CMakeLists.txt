@@ -1,0 +1,50 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(bratticeworks
+  VERSION 0.1.0
+  DESCRIPTION "Ventilation network planning for underground mines"
+  LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(BRATTICEWORKS_BUILD_TESTS "Build the test suite" ${PROJECT_IS_TOP_LEVEL})
+option(BRATTICEWORKS_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+
+include(cmake/Warnings.cmake)
+include(cmake/Coverage.cmake)
+include(cmake/Sanitizers.cmake)
+include(GNUInstallDirs)
+
+add_library(bratticeworks_core
+  src/text.cpp
+  src/units.cpp)
+add_library(bratticeworks::core ALIAS bratticeworks_core)
+configure_file(cmake/templates/version.hpp.in
+  ${PROJECT_BINARY_DIR}/generated/bratticeworks/version.hpp @ONLY)
+target_include_directories(bratticeworks_core PUBLIC
+  $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
+  $<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/generated>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
+target_compile_features(bratticeworks_core PUBLIC cxx_std_20)
+bratticeworks_warnings(bratticeworks_core)
+bratticeworks_coverage(bratticeworks_core)
+bratticeworks_sanitize(bratticeworks_core)
+
+install(TARGETS bratticeworks_core EXPORT bratticeworksTargets
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY include/bratticeworks DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(FILES ${PROJECT_BINARY_DIR}/generated/bratticeworks/version.hpp
+  DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/bratticeworks)
+install(EXPORT bratticeworksTargets NAMESPACE bratticeworks::
+  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/bratticeworks)
+install(FILES cmake/bratticeworksConfig.cmake
+  DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/bratticeworks)
+
+if(BRATTICEWORKS_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
+endif()
