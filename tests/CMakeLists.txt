@@ -10,6 +10,7 @@ list(APPEND CMAKE_MODULE_PATH ${catch2_SOURCE_DIR}/extras)
 include(Catch)
 
 add_executable(bratticeworks_tests
+  air_test.cpp
   text_test.cpp
   units_test.cpp)
 target_link_libraries(bratticeworks_tests PRIVATE bratticeworks::core Catch2::Catch2WithMain)
