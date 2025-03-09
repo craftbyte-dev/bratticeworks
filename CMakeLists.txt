@@ -20,6 +20,7 @@ include(GNUInstallDirs)
 
 add_library(bratticeworks_core
   src/air.cpp
+  src/airway.cpp
   src/text.cpp
   src/units.cpp)
 add_library(bratticeworks::core ALIAS bratticeworks_core)
