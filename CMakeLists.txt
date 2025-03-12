@@ -21,6 +21,7 @@ include(GNUInstallDirs)
 add_library(bratticeworks_core
   src/air.cpp
   src/airway.cpp
+  src/network.cpp
   src/shock.cpp
   src/text.cpp
   src/units.cpp)

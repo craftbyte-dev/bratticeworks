@@ -12,6 +12,7 @@ include(Catch)
 add_executable(bratticeworks_tests
   air_test.cpp
   airway_test.cpp
+  network_test.cpp
   shock_test.cpp
   text_test.cpp
   units_test.cpp)
