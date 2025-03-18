@@ -22,6 +22,7 @@ add_library(bratticeworks_core
   src/air.cpp
   src/fan.cpp
   src/airway.cpp
+  src/meshes.cpp
   src/network.cpp
   src/numeric.cpp
   src/shock.cpp

@@ -13,6 +13,7 @@ add_executable(bratticeworks_tests
   air_test.cpp
   fan_test.cpp
   airway_test.cpp
+  meshes_test.cpp
   network_test.cpp
   numeric_test.cpp
   shock_test.cpp
