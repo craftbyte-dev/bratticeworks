@@ -6,6 +6,8 @@
 #include <string_view>
 #include <vector>
 
+#include "bratticeworks/fan.hpp"
+
 namespace bw {
 
 /// A point where airways meet. Junctions marked as surface open to the atmosphere: the solver
@@ -25,6 +27,7 @@ struct Branch {
     std::optional<double> area;            ///< m^2, when known, for velocities
     double length = 0;                     ///< m, for reports only
     std::optional<double> fixed_quantity;  ///< m^3/s a regulator or booster must hold
+    std::optional<std::size_t> fan;        ///< the fan installed in it, blowing from -> to
     std::string note;
 };
 
@@ -38,18 +41,26 @@ class Network {
     /// already used.
     std::size_t add_junction(Junction j);
 
-    /// Adds a branch and returns its index. Throws bw::InputError for an unknown junction, an
-    /// airway from a junction to itself, a duplicate id or a resistance below zero.
+    /// Adds a fan and returns its index. Throws bw::InputError when the name is empty or taken.
+    std::size_t add_fan(Fan f);
+
+    /// Adds a branch and returns its index. Throws bw::InputError for an unknown junction or fan,
+    /// an airway from a junction to itself, a duplicate id, a resistance below zero, a fan that
+    /// is already installed elsewhere, or a fan in an airway with a fixed quantity.
     std::size_t add_branch(Branch b);
 
     const std::vector<Junction>& junctions() const noexcept { return junctions_; }
     const std::vector<Branch>& branches() const noexcept { return branches_; }
+    const std::vector<Fan>& fans() const noexcept { return fans_; }
+    const Fan& fan(std::size_t i) const { return fans_.at(i); }
+    Fan& fan(std::size_t i) { return fans_.at(i); }
     Branch& branch(std::size_t i) { return branches_.at(i); }
     const Branch& branch(std::size_t i) const { return branches_.at(i); }
     const Junction& junction(std::size_t i) const { return junctions_.at(i); }
 
     std::optional<std::size_t> find_junction(std::string_view wanted) const;
     std::optional<std::size_t> find_branch(std::string_view id) const;
+    std::optional<std::size_t> find_fan(std::string_view fan_name) const;
 
     /// The node each junction belongs to once every surface junction is merged into one.
     std::vector<std::size_t> node_map() const;
@@ -73,6 +84,7 @@ class Network {
   private:
     std::vector<Junction> junctions_;
     std::vector<Branch> branches_;
+    std::vector<Fan> fans_;
 };
 
 }  // namespace bw

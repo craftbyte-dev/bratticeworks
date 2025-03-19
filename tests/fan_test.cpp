@@ -7,26 +7,16 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "bratticeworks/error.hpp"
+#include "support.hpp"
 
 using bw::FanCurve;
 using bw::FanPoint;
 using Catch::Approx;
 
-namespace {
-
-/// A main fan whose curve is exactly p = 2000 + 20 Q - 0.1 Q^2 with a power of 200 + 2 Q kW.
-std::vector<FanPoint> main_fan() {
-    std::vector<FanPoint> pts;
-    for (double q : {240.0, 40.0, 80.0, 120.0, 160.0, 200.0}) {
-        pts.push_back({q, 2000 + 20 * q - 0.1 * q * q, 200 + 2 * q});
-    }
-    return pts;
-}
-
-}  // namespace
+using support::main_fan_points;
 
 TEST_CASE("a fan curve is fitted to the manufacturer's points", "[fan]") {
-    auto c = FanCurve::fit(main_fan());
+    auto c = FanCurve::fit(main_fan_points());
     CHECK(c.pressure(100) == Approx(3000.0));
     CHECK(c.pressure(200) == Approx(2000.0));
     CHECK(c.slope(200) == Approx(-20.0));
@@ -38,7 +28,7 @@ TEST_CASE("a fan curve is fitted to the manufacturer's points", "[fan]") {
 }
 
 TEST_CASE("the stall point is the peak of the pressure curve", "[fan]") {
-    auto c = FanCurve::fit(main_fan());
+    auto c = FanCurve::fit(main_fan_points());
     CHECK(c.stall_quantity() == Approx(100.0).margin(0.5));
     // A curve that falls all the way across has its stall point at its first point.
     std::vector<FanPoint> falling{{50, 1500, {}}, {100, 1200, {}}, {150, 700, {}}};
@@ -46,7 +36,7 @@ TEST_CASE("the stall point is the peak of the pressure curve", "[fan]") {
 }
 
 TEST_CASE("the fan meets the system where the curves cross", "[fan]") {
-    auto c = FanCurve::fit(main_fan());
+    auto c = FanCurve::fit(main_fan_points());
     // 2000 + 20Q - 0.1Q^2 = 0.05 Q^2 at Q = 200.
     auto q = c.operating_point(0.05);
     REQUIRE(q.has_value());
@@ -62,7 +52,7 @@ TEST_CASE("the fan meets the system where the curves cross", "[fan]") {
 }
 
 TEST_CASE("power and efficiency come from the power curve", "[fan]") {
-    auto c = FanCurve::fit(main_fan());
+    auto c = FanCurve::fit(main_fan_points());
     CHECK(c.power(200) == Approx(600.0));
     // 2000 Pa at 200 m^3/s is 400 kW of air power.
     CHECK(c.efficiency(200) == Approx(400.0 / 600.0));
@@ -73,7 +63,7 @@ TEST_CASE("power and efficiency come from the power curve", "[fan]") {
 }
 
 TEST_CASE("the fan laws scale the curve", "[fan]") {
-    auto c = FanCurve::fit(main_fan());
+    auto c = FanCurve::fit(main_fan_points());
     auto slow = c.scaled(0.9, 1.2);
     CHECK(slow.speed_ratio() == Approx(0.9));
     // Quantity with speed, pressure with its square, power with its cube.

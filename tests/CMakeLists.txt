@@ -17,6 +17,7 @@ add_executable(bratticeworks_tests
   network_test.cpp
   numeric_test.cpp
   shock_test.cpp
+  solver_test.cpp
   text_test.cpp
   units_test.cpp)
 target_link_libraries(bratticeworks_tests PRIVATE bratticeworks::core Catch2::Catch2WithMain)

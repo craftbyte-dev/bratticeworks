@@ -5,21 +5,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "bratticeworks/error.hpp"
+#include "support.hpp"
 
 using bw::Branch;
 using bw::Junction;
 using bw::Network;
+using support::edge;
 
 namespace {
-
-Branch edge(std::string id, std::size_t from, std::size_t to, double r) {
-    Branch b;
-    b.id = std::move(id);
-    b.from = from;
-    b.to = to;
-    b.resistance = r;
-    return b;
-}
 
 /// Two shafts from the surface to a pit bottom loop.
 Network two_shafts() {

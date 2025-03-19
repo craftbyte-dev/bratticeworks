@@ -6,21 +6,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "bratticeworks/error.hpp"
+#include "support.hpp"
 
 using bw::Branch;
 using bw::Network;
 using bw::TreeRole;
+using support::edge;
 
 namespace {
-
-Branch edge(std::string id, std::size_t from, std::size_t to, double r) {
-    Branch b;
-    b.id = std::move(id);
-    b.from = from;
-    b.to = to;
-    b.resistance = r;
-    return b;
-}
 
 /// Checks that a mesh is a closed walk that starts along its chord.
 bool closed(const Network& n, const bw::Mesh& m) {

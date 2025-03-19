@@ -23,6 +23,17 @@ std::size_t Network::add_junction(Junction j) {
     return junctions_.size() - 1;
 }
 
+std::size_t Network::add_fan(Fan f) {
+    if (f.name.empty()) {
+        throw InputError("a fan needs a name");
+    }
+    if (find_fan(f.name)) {
+        throw InputError(std::format("fan '{}' is defined twice", f.name));
+    }
+    fans_.push_back(std::move(f));
+    return fans_.size() - 1;
+}
+
 std::size_t Network::add_branch(Branch b) {
     if (b.id.empty()) {
         throw InputError("an airway needs an id");
@@ -55,6 +66,23 @@ std::size_t Network::add_branch(Branch b) {
             std::format("airway '{}' is fixed at {} m3/s; give the quantity along "
                         "the airway's direction",
                         b.id, *b.fixed_quantity));
+    }
+    if (b.fan) {
+        if (*b.fan >= fans_.size()) {
+            throw InputError(std::format("airway '{}' names a fan that does not exist", b.id));
+        }
+        for (const auto& other : branches_) {
+            if (other.fan == b.fan) {
+                throw InputError(std::format("fan '{}' is installed in both {} and {}",
+                                             fans_[*b.fan].name, other.id, b.id));
+            }
+        }
+        if (b.fixed_quantity) {
+            throw InputError(std::format(
+                "airway '{}' has both a fan and a fixed quantity; fix the quantity in another "
+                "airway of the same split",
+                b.id));
+        }
     }
     branches_.push_back(std::move(b));
     return branches_.size() - 1;
@@ -95,6 +123,15 @@ std::vector<std::size_t> Network::node_map() const {
         }
     }
     return out;
+}
+
+std::optional<std::size_t> Network::find_fan(std::string_view fan_name) const {
+    for (std::size_t i = 0; i < fans_.size(); ++i) {
+        if (fans_[i].name == fan_name) {
+            return i;
+        }
+    }
+    return std::nullopt;
 }
 
 std::size_t Network::node(std::size_t junction) const {
