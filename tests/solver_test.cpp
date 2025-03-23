@@ -170,3 +170,47 @@ TEST_CASE("fans are installed once and never beside a fixed quantity", "[solver]
     CHECK_THROWS_AS(n.add_branch(both), bw::InputError);
     CHECK(drop(0.1, -2.0) == Approx(-0.4));
 }
+
+TEST_CASE("a fixed quantity is held and its regulator sized", "[solver]") {
+    Network n = single_loop(0.01, 0.03, 0.01);
+    n.add_branch(edge("second", 2, 3, 0.12));
+    // Hold the second district at 40 m^3/s; the first takes the rest of what the fan gives.
+    n.branch(3).fixed_quantity = 40.0;
+    auto s = bw::solve(n);
+    CHECK(s.quantity[3] == Approx(40.0));
+    CHECK(s.quantity[1] + 40.0 == Approx(s.quantity[2]).epsilon(1e-9));
+    // Both districts see the same pressure between pit bottom and return, so the regulator
+    // makes up the difference between them.
+    double across = drop(0.03, s.quantity[1]);
+    double reg = s.regulator_pressure[3];
+    CHECK(reg == Approx(across - drop(0.12, 40.0)).epsilon(1e-6));
+    CHECK(reg > 0);
+    CHECK(s.regulator_pressure[1] == 0.0);
+    // Regulator plus airway resistance pass exactly 40 m^3/s at that pressure.
+    double rr = bw::regulator_resistance(reg, 40.0);
+    CHECK(drop(0.12 + rr, 40.0) == Approx(across).epsilon(1e-6));
+}
+
+TEST_CASE("a fixed quantity the split cannot pass needs a booster", "[solver]") {
+    Network n = single_loop(0.01, 0.03, 0.01);
+    n.add_branch(edge("second", 2, 3, 0.12));
+    n.branch(3).fixed_quantity = 150.0;
+    auto s = bw::solve(n);
+    CHECK(s.quantity[3] == Approx(150.0));
+    // The first district now carries less than the second, yet the second is far stiffer.
+    CHECK(s.regulator_pressure[3] < 0);
+    CHECK(bw::regulator_resistance(s.regulator_pressure[3], 150.0) == 0.0);
+    CHECK(bw::regulator_resistance(10.0, 0.0) == 0.0);
+}
+
+TEST_CASE("fixing the quantity of a single loop throttles the main fan", "[solver]") {
+    Network n = single_loop(0.01, 0.03, 0.01);
+    n.branch(1).fixed_quantity = 100.0;
+    auto s = bw::solve(n);
+    for (double q : s.quantity) {
+        CHECK(q == Approx(100.0));
+    }
+    // The fan gives 3000 Pa at 100 m^3/s and the mine takes 500 of it.
+    CHECK(s.regulator_pressure[1] == Approx(2500.0).epsilon(1e-9));
+    CHECK(s.fan_pressure[2] == Approx(3000.0).epsilon(1e-9));
+}

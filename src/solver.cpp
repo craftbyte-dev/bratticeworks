@@ -28,11 +28,20 @@ double fan_start(const Network& n, const Branch& b) {
 
 }  // namespace
 
+double regulator_resistance(double pressure, double quantity) {
+    if (!(pressure > 0) || quantity == 0) {
+        return 0;
+    }
+    return pressure / (quantity * quantity);
+}
+
 Solution solve(const Network& network, const SolveOptions& options) {
     const auto& branches = network.branches();
     std::vector<TreeRole> roles(branches.size(), TreeRole::any);
     for (std::size_t i = 0; i < branches.size(); ++i) {
-        if (branches[i].fan) {
+        if (branches[i].fixed_quantity) {
+            roles[i] = TreeRole::must_chord;
+        } else if (branches[i].fan) {
             roles[i] = TreeRole::prefer_chord;
         }
     }
@@ -45,7 +54,9 @@ Solution solve(const Network& network, const SolveOptions& options) {
     // at a flow keeps continuity at the junctions throughout.
     for (const auto& m : s.meshes) {
         const auto& chord = branches[m.chord];
-        double start = chord.fan ? fan_start(network, chord) : 1.0;
+        double start = chord.fixed_quantity ? *chord.fixed_quantity
+                       : chord.fan          ? fan_start(network, chord)
+                                            : 1.0;
         for (const auto& mb : m.branches) {
             s.quantity[mb.branch] += mb.sign * start;
         }
@@ -54,6 +65,9 @@ Solution solve(const Network& network, const SolveOptions& options) {
     for (s.iterations = 1; s.iterations <= options.max_iterations; ++s.iterations) {
         double largest = 0;
         for (const auto& m : s.meshes) {
+            if (branches[m.chord].fixed_quantity) {
+                continue;
+            }
             double residual = 0;
             double slope = 0;
             for (const auto& mb : m.branches) {
@@ -92,10 +106,22 @@ Solution solve(const Network& network, const SolveOptions& options) {
 
     s.pressure_drop.resize(branches.size());
     s.fan_pressure.resize(branches.size());
+    s.regulator_pressure.assign(branches.size(), 0.0);
     for (std::size_t i = 0; i < branches.size(); ++i) {
         double q = s.quantity[i];
         s.pressure_drop[i] = branches[i].resistance * q * std::abs(q);
         s.fan_pressure[i] = fan_at(network, branches[i], q).first;
+    }
+    for (const auto& m : s.meshes) {
+        if (!branches[m.chord].fixed_quantity) {
+            continue;
+        }
+        // The regulator takes up whatever the rest of the mesh leaves unbalanced.
+        double residual = 0;
+        for (const auto& mb : m.branches) {
+            residual += mb.sign * (s.pressure_drop[mb.branch] - s.fan_pressure[mb.branch]);
+        }
+        s.regulator_pressure[m.chord] = -residual;
     }
     return s;
 }
