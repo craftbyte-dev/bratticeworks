@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "bratticeworks/error.hpp"
+
 namespace bw::text {
 
 namespace {
@@ -73,6 +75,34 @@ std::vector<std::string_view> split(std::string_view s, char separator) {
         out.push_back(trim(s.substr(start, at - start)));
         start = at + 1;
     }
+}
+
+std::vector<std::string> tokens(std::string_view s) {
+    std::vector<std::string> out;
+    std::size_t i = 0;
+    while (i < s.size()) {
+        while (i < s.size() && is_space(s[i])) {
+            ++i;
+        }
+        if (i == s.size()) {
+            break;
+        }
+        std::string token;
+        while (i < s.size() && !is_space(s[i])) {
+            if (s[i] == '"') {
+                auto close = s.find('"', i + 1);
+                if (close == std::string_view::npos) {
+                    throw InputError("a quote is never closed");
+                }
+                token.append(s.substr(i + 1, close - i - 1));
+                i = close + 1;
+            } else {
+                token += s[i++];
+            }
+        }
+        out.push_back(std::move(token));
+    }
+    return out;
 }
 
 bool iequals(std::string_view a, std::string_view b) {

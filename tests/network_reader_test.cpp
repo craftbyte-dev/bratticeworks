@@ -1,0 +1,152 @@
+#include "bratticeworks/network_reader.hpp"
+
+#include <string>
+
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include "bratticeworks/airway.hpp"
+#include "bratticeworks/error.hpp"
+#include "bratticeworks/shock.hpp"
+#include "bratticeworks/solver.hpp"
+
+using Catch::Approx;
+using Catch::Matchers::ContainsSubstring;
+
+namespace {
+
+const char* const small_mine = R"(# A two shaft mine with one district.
+[airways]
+1    DC-TOP  PB      r=0.004               # downcast shaft
+2    PB      E1      k=bolted l=1000 section="rect 5x4"
+3    E1      UC-BOT  k=0.012 l=500 section="rect 5x4" shock="bend 90 0" note="old return"
+4    UC-BOT  UC-TOP  r=0.003 fan=main
+5    PB      E1      r=0.5 fixed=20
+
+[network]
+name = Little Pit
+density = 1.2
+
+[junctions]
+DC-TOP   152  surface
+UC-TOP   160  SURFACE
+PB      -398
+E1      -410
+UC-BOT  -405
+
+[fan main]
+degree = 2
+# m3/s  Pa    kW
+40      2640  280
+120     2960  440
+200     2000  600
+240     1040  680
+)";
+
+std::string with(std::string text, const std::string& line, const std::string& after) {
+    auto at = text.find(after);
+    REQUIRE(at != std::string::npos);
+    text.insert(at + after.size(), "\n" + line);
+    return text;
+}
+
+}  // namespace
+
+TEST_CASE("a network file is read in any order of sections", "[reader]") {
+    auto n = bw::read_network(small_mine);
+    CHECK(n.name == "Little Pit");
+    CHECK(n.density == 1.2);
+    REQUIRE(n.junctions().size() == 5);
+    CHECK(n.junction(1).surface);
+    CHECK(n.junction(1).elevation == 160);
+    CHECK_FALSE(n.junction(2).surface);
+    REQUIRE(n.branches().size() == 5);
+    REQUIRE(n.fans().size() == 1);
+    CHECK(n.fan(0).curve.pressure(100) == Approx(3000).epsilon(1e-9));
+    CHECK(n.fan(0).curve.power(200) == Approx(600).epsilon(1e-9));
+}
+
+TEST_CASE("airway resistances add friction and shock", "[reader]") {
+    auto n = bw::read_network(small_mine);
+    CHECK(n.branch(0).resistance == Approx(0.004));
+    CHECK_FALSE(n.branch(0).area.has_value());
+    // A kilometre of bolted 5 by 4 drive is 0.027.
+    CHECK(n.branch(1).resistance == Approx(0.027));
+    CHECK(n.branch(1).area == 20.0);
+    CHECK(n.branch(1).length == 1000.0);
+    double bend = bw::shock::resistance(1.2, 20.0);
+    CHECK(n.branch(2).resistance == Approx(0.0135 + bend));
+    CHECK(n.branch(2).note == "old return");
+    CHECK(n.branch(3).fan == 0);
+    CHECK(n.branch(4).fixed_quantity == 20.0);
+}
+
+TEST_CASE("the network's density scales the Atkinson resistances", "[reader]") {
+    std::string text = small_mine;
+    auto at = text.find("density = 1.2");
+    text.replace(at, 13, "density = 1.08");
+    auto n = bw::read_network(text);
+    CHECK(n.branch(1).resistance == Approx(0.027 * 0.9));
+    // A measured resistance is taken as it stands.
+    CHECK(n.branch(0).resistance == Approx(0.004));
+}
+
+TEST_CASE("a network read from a file can be solved", "[reader]") {
+    auto n = bw::read_network(small_mine);
+    auto s = bw::solve(n);
+    CHECK(s.quantity[4] == Approx(20.0));
+    CHECK(s.quantity[3] == Approx(s.quantity[1] + 20.0).epsilon(1e-9));
+}
+
+TEST_CASE("errors in a network file name their line", "[reader]") {
+    struct Case {
+        std::string line;
+        std::string after;
+        std::string message;
+    };
+    std::vector<Case> cases{
+        {"9 PB XX r=0.1", "[airways]", "line 3: unknown junction 'XX'"},
+        {"9 PB E1", "[airways]", "line 3: airway 9 has no resistance"},
+        {"9 PB E1 k=0.01 l=100", "[airways]", "needs k=, l= and section= together"},
+        {"9 PB E1 r=0.1 colour=red", "[airways]", "unknown airway field 'colour'"},
+        {"9 PB E1 r=0.1 stray", "[airways]", "expected key=value"},
+        {"9 PB E1 r=-0.1", "[airways]", "cannot be negative"},
+        {"9 PB E1 r=0.1 fan=booster", "[airways]", "unknown fan 'booster'"},
+        {"9 PB E1 r=0.1 shock=entry", "[airways]", "needs a section for its entry loss"},
+        {"9 PB E1 r=0.1 fixed=0", "[airways]", "fixed quantity must be positive"},
+        {"9 PB E1 r=0.1 note=\"open", "[airways]", "line 3: a quote is never closed"},
+        {"9 PB", "[airways]", "needs an id, a from junction and a to junction"},
+        {"colour = red", "[network]", "unknown network setting 'colour'"},
+        {"density = -1", "[network]", "density must be positive"},
+        {"just words", "[network]", "expected key = value"},
+        {"X1 -400 shaft", "[junctions]", "expected 'surface'"},
+        {"X1", "[junctions]", "a junction is a name"},
+        {"PB -300", "[junctions]", "junction 'PB' is defined twice"},
+        {"speed = 2", "[fan main]", "unknown fan setting 'speed'"},
+        {"degree = 9", "[fan main]", "degree is 1 to 5"},
+        {"100", "[fan main]", "a fan point is a quantity"},
+        {"[regulators]", "[fan main]", "unknown section [regulators]"},
+        {"[airways", "[fan main]", "a section header ends with ']'"},
+    };
+    for (const auto& c : cases) {
+        INFO(c.line);
+        CHECK_THROWS_WITH(bw::read_network(with(small_mine, c.line, c.after)),
+                          ContainsSubstring(c.message));
+    }
+}
+
+TEST_CASE("a fan curve the points cannot fit is reported at its section", "[reader]") {
+    std::string text =
+        "[fan tiny]\n40 100\n[junctions]\nA 0 surface\nB -10\n[airways]\n1 A B r=1\n";
+    CHECK_THROWS_WITH(bw::read_network(text), ContainsSubstring("line 1: a curve of degree 3"));
+}
+
+TEST_CASE("text outside a section and empty networks are refused", "[reader]") {
+    CHECK_THROWS_WITH(bw::read_network("name = x\n"),
+                      ContainsSubstring("line 1: everything in a network file belongs"));
+    CHECK_THROWS_WITH(bw::read_network("# nothing\n[junctions]\nA 0\n"),
+                      ContainsSubstring("no airways"));
+    CHECK_THROWS_WITH(bw::read_network_file("no/such/network.ini"),
+                      ContainsSubstring("cannot open"));
+}

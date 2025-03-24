@@ -6,6 +6,7 @@
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "bratticeworks/error.hpp"
+#include "bratticeworks/lines.hpp"
 
 namespace text = bw::text;
 
@@ -78,4 +79,41 @@ TEST_CASE("input errors name the line they came from", "[text]") {
 TEST_CASE("network errors carry their message", "[text]") {
     bw::NetworkError e("no fan drives the network");
     CHECK(std::string(e.what()) == "no fan drives the network");
+}
+
+TEST_CASE("documents split into numbered lines", "[text]") {
+    std::string doc = std::string("\xEF\xBB\xBF", 3) + "first\r\n\nthird";
+    auto lines = text::lines(doc);
+    REQUIRE(lines.size() == 3);
+    CHECK(lines[0].number == 1);
+    CHECK(lines[0].text == "first\r");
+    CHECK(lines[1].text.empty());
+    CHECK(lines[2].number == 3);
+    CHECK(lines[2].text == "third");
+    CHECK(text::lines("").empty());
+    CHECK(text::lines("one\n").size() == 1);
+}
+
+TEST_CASE("a file that cannot be opened is an input error", "[text]") {
+    CHECK_THROWS_WITH(text::read_file("no/such/file.txt"), "cannot open no/such/file.txt");
+}
+
+TEST_CASE("whole streams are read however long they are", "[text]") {
+    std::string big(20000, 'x');
+    big += "\nend";
+    std::istringstream in(big);
+    CHECK(text::read_all(in) == big);
+    std::istringstream empty;
+    CHECK(text::read_all(empty).empty());
+}
+
+TEST_CASE("tokens keep quoted values together", "[text]") {
+    auto t = text::tokens(R"(E5 PB E1 k=bolted section="rect 5.0x4.2" note="past the  sump")");
+    REQUIRE(t.size() == 6);
+    CHECK(t[0] == "E5");
+    CHECK(t[4] == "section=rect 5.0x4.2");
+    CHECK(t[5] == "note=past the  sump");
+    CHECK(text::tokens(R"(a "" b)") == std::vector<std::string>{"a", "", "b"});
+    CHECK(text::tokens("   ").empty());
+    CHECK_THROWS_AS(text::tokens(R"(note="never closed)"), bw::InputError);
 }

@@ -20,6 +20,11 @@ std::vector<std::string_view> fields(std::string_view s);
 /// The pieces between separators, each trimmed. An empty input gives no pieces.
 std::vector<std::string_view> split(std::string_view s, char separator);
 
+/// The whitespace separated tokens of a line, where a double quoted stretch, which may hold
+/// spaces, belongs to the token it is part of and loses its quotes: `section="rect 5x4"` is the
+/// one token `section=rect 5x4`. Throws bw::InputError for a quote that is never closed.
+std::vector<std::string> tokens(std::string_view s);
+
 /// ASCII case-insensitive equality.
 bool iequals(std::string_view a, std::string_view b);
 
