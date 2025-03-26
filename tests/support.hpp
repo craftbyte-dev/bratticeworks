@@ -35,6 +35,23 @@ inline bw::Fan main_fan(std::string name = "main") {
     return {std::move(name), bw::FanCurve::fit(main_fan_points())};
 }
 
+/// Air down one shaft, through the workings and up the other to an exhausting main fan: junctions
+/// DC and UC at the surface, PIT-BOTTOM and RETURN below; airways downcast, workings and upcast.
+inline bw::Network single_loop(double r_down, double r_work, double r_up) {
+    bw::Network n;
+    auto fan = n.add_fan(main_fan());
+    auto dc = n.add_junction({"DC", 0, true});
+    auto uc = n.add_junction({"UC", 0, true});
+    auto a = n.add_junction({"PIT-BOTTOM", -400, false});
+    auto b = n.add_junction({"RETURN", -400, false});
+    n.add_branch(edge("downcast", dc, a, r_down));
+    n.add_branch(edge("workings", a, b, r_work));
+    auto up = edge("upcast", b, uc, r_up);
+    up.fan = fan;
+    n.add_branch(up);
+    return n;
+}
+
 /// The square law, for checking results by hand.
 inline double drop(double r, double q) {
     return r * q * (q < 0 ? -q : q);
