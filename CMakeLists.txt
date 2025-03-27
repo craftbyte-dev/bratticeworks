@@ -30,6 +30,7 @@ add_library(bratticeworks_core
   src/results.cpp
   src/shock.cpp
   src/solver.cpp
+  src/table.cpp
   src/text.cpp
   src/units.cpp)
 add_library(bratticeworks::core ALIAS bratticeworks_core)
@@ -44,6 +45,22 @@ bratticeworks_warnings(bratticeworks_core)
 bratticeworks_coverage(bratticeworks_core)
 bratticeworks_sanitize(bratticeworks_core)
 
+add_library(bratticeworks_cli
+  src/cli/args.cpp
+  src/cli/cli.cpp)
+add_library(bratticeworks::cli ALIAS bratticeworks_cli)
+target_link_libraries(bratticeworks_cli PUBLIC bratticeworks::core)
+bratticeworks_warnings(bratticeworks_cli)
+bratticeworks_coverage(bratticeworks_cli)
+bratticeworks_sanitize(bratticeworks_cli)
+
+add_executable(bratticeworks src/cli/main.cpp)
+target_link_libraries(bratticeworks PRIVATE bratticeworks::cli)
+bratticeworks_warnings(bratticeworks)
+bratticeworks_coverage(bratticeworks)
+bratticeworks_sanitize(bratticeworks)
+
+install(TARGETS bratticeworks RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(TARGETS bratticeworks_core EXPORT bratticeworksTargets
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})

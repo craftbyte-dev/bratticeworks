@@ -13,6 +13,7 @@ add_executable(bratticeworks_tests
   air_test.cpp
   fan_test.cpp
   airway_test.cpp
+  cli_test.cpp
   meshes_test.cpp
   network_reader_test.cpp
   network_test.cpp
@@ -20,9 +21,11 @@ add_executable(bratticeworks_tests
   results_test.cpp
   shock_test.cpp
   solver_test.cpp
+  table_test.cpp
   text_test.cpp
   units_test.cpp)
-target_link_libraries(bratticeworks_tests PRIVATE bratticeworks::core Catch2::Catch2WithMain)
+target_link_libraries(bratticeworks_tests PRIVATE bratticeworks::cli Catch2::Catch2WithMain)
+target_include_directories(bratticeworks_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
 bratticeworks_warnings(bratticeworks_tests)
 bratticeworks_coverage(bratticeworks_tests)
 bratticeworks_sanitize(bratticeworks_tests)

@@ -1,0 +1,229 @@
+#include "bratticeworks/cli.hpp"
+
+#include <array>
+#include <format>
+#include <string_view>
+
+#include "args.hpp"
+#include "bratticeworks/error.hpp"
+#include "bratticeworks/lines.hpp"
+#include "bratticeworks/network_reader.hpp"
+#include "bratticeworks/results.hpp"
+#include "bratticeworks/solver.hpp"
+#include "bratticeworks/table.hpp"
+#include "bratticeworks/version.hpp"
+
+namespace bw::cli {
+
+namespace {
+
+struct Streams {
+    std::istream& in;
+    std::ostream& out;
+};
+
+struct Command {
+    std::string_view name;
+    std::string_view summary;
+    std::string_view usage;
+    std::string_view details;
+    int (*run)(Args&, Streams&);
+};
+
+Network load_network(const std::string& path, Streams& io) {
+    if (path == "-") {
+        return read_network(text::read_all(io.in));
+    }
+    return read_network_file(path);
+}
+
+/// "1 fan", "2 fans".
+std::string count(std::size_t n, std::string_view noun) {
+    return std::format("{} {}{}", n, noun, n == 1 ? "" : "s");
+}
+
+std::string id_of(const Network& n, std::size_t branch) {
+    return n.branch(branch).id;
+}
+
+void print_airways(const Network& n, const Solution& s, std::ostream& out) {
+    Table t;
+    t.column("airway", Table::Align::left)
+        .column("from", Table::Align::left)
+        .column("to", Table::Align::left)
+        .column("m3/s")
+        .column("m/s")
+        .column("Pa")
+        .column("Ns2/m8")
+        .column("", Table::Align::left);
+    for (std::size_t i = 0; i < n.branches().size(); ++i) {
+        const auto& b = n.branch(i);
+        std::string note = b.note;
+        if (b.fan) {
+            note = "fan " + n.fan(*b.fan).name + (note.empty() ? "" : ", " + note);
+        }
+        t.row({b.id, n.junction(b.from).name, n.junction(b.to).name, fixed(s.quantity[i], 2),
+               fixed_or_dash(velocity(n, s, i), 2), fixed(s.pressure_drop[i], 1),
+               fixed(b.resistance, 5), note});
+    }
+    t.print(out);
+}
+
+void print_fans(const Network& n, const Solution& s, std::ostream& out) {
+    auto duties = fan_duties(n, s);
+    if (duties.empty()) {
+        return;
+    }
+    out << "\nfans\n";
+    Table t;
+    t.column("fan", Table::Align::left)
+        .column("airway", Table::Align::left)
+        .column("m3/s")
+        .column("Pa")
+        .column("air kW")
+        .column("shaft kW")
+        .column("eff %")
+        .column("", Table::Align::left);
+    for (const auto& d : duties) {
+        std::string state = d.stalled ? "stalled" : d.off_curve ? "off curve" : "";
+        std::optional<double> pct;
+        if (d.efficiency) {
+            pct = *d.efficiency * 100.0;
+        }
+        t.row({n.fan(d.fan).name, id_of(n, d.branch), fixed(d.quantity, 2), fixed(d.pressure, 0),
+               fixed(d.air_power, 1), fixed_or_dash(d.shaft_power, 1), fixed_or_dash(pct, 1),
+               state});
+    }
+    t.print(out);
+}
+
+void print_regulators(const Network& n, const Solution& s, std::ostream& out) {
+    Table t;
+    t.column("airway", Table::Align::left)
+        .column("m3/s")
+        .column("Pa")
+        .column("Ns2/m8")
+        .column("", Table::Align::left);
+    for (std::size_t i = 0; i < n.branches().size(); ++i) {
+        if (!n.branch(i).fixed_quantity) {
+            continue;
+        }
+        double p = s.regulator_pressure[i];
+        t.row({id_of(n, i), fixed(s.quantity[i], 2), fixed(std::abs(p), 1),
+               p > 0 ? fixed(regulator_resistance(p, s.quantity[i]), 5) : "-",
+               p > 0 ? "regulator" : "booster needed"});
+    }
+    if (t.rows() > 0) {
+        out << "\nfixed quantities\n";
+        t.print(out);
+    }
+}
+
+void print_junctions(const Network& n, const Solution& s, std::ostream& out) {
+    auto p = junction_pressures(n, s);
+    out << "\njunctions\n";
+    Table t;
+    t.column("junction", Table::Align::left).column("elevation m").column("Pa");
+    for (std::size_t j = 0; j < n.junctions().size(); ++j) {
+        const auto& jn = n.junction(j);
+        t.row({jn.name + (jn.surface ? " (surface)" : ""), fixed(jn.elevation, 1), fixed(p[j], 1)});
+    }
+    t.print(out);
+}
+
+int solve_command(Args& args, Streams& io) {
+    bool junctions = args.flag("junctions");
+    auto files = args.finish(1, 1);
+    auto n = load_network(files[0], io);
+    Solution s;
+    try {
+        s = solve(n);
+    } catch (const NetworkError& e) {
+        throw InputError(e.what());
+    }
+    std::string title = n.name.empty() ? "Network" : n.name;
+    io.out << std::format("{}: {}, {}, {}; settled in {}\n\n", title,
+                          count(n.branches().size(), "airway"),
+                          count(n.junctions().size(), "junction"), count(n.fans().size(), "fan"),
+                          count(static_cast<std::size_t>(s.iterations), "iteration"));
+    print_airways(n, s, io.out);
+    print_fans(n, s, io.out);
+    print_regulators(n, s, io.out);
+    if (junctions) {
+        print_junctions(n, s, io.out);
+    }
+    return 0;
+}
+
+constexpr std::array<Command, 1> commands{{
+    {"solve", "work out how the air divides through a network",
+     "bratticeworks solve [--junctions] NETWORK",
+     "Distributes the air through every airway by the Hardy Cross method and prints each\n"
+     "airway's quantity, velocity and pressure drop, the duty of every fan and the regulator\n"
+     "each fixed quantity needs, or the booster it would need where the split is too stiff.\n\n"
+     "  --junctions   also print the pressure at each junction relative to the surface\n",
+     solve_command},
+}};
+
+void print_usage(std::ostream& out) {
+    out << "usage: bratticeworks COMMAND [OPTIONS] FILE\n\ncommands:\n";
+    for (const auto& c : commands) {
+        out << std::format("  {:<12}{}\n", c.name, c.summary);
+    }
+    out << "\nRun 'bratticeworks COMMAND --help' for the options of a command.\n";
+}
+
+}  // namespace
+
+int run(const std::vector<std::string>& words, std::istream& in, std::ostream& out,
+        std::ostream& err) {
+    if (words.empty()) {
+        print_usage(err);
+        return 2;
+    }
+    const std::string& name = words[0];
+    if (name == "help" || name == "--help" || name == "-h") {
+        if (words.size() > 1) {
+            for (const auto& c : commands) {
+                if (c.name == words[1]) {
+                    out << "usage: " << c.usage << "\n\n" << c.details;
+                    return 0;
+                }
+            }
+            err << "bratticeworks: no help for '" << words[1] << "', which is not a command\n";
+            print_usage(err);
+            return 2;
+        }
+        print_usage(out);
+        return 0;
+    }
+    if (name == "--version") {
+        out << "bratticeworks " << bw::version << '\n';
+        return 0;
+    }
+    for (const auto& c : commands) {
+        if (c.name != name) {
+            continue;
+        }
+        Args args(std::vector<std::string>(words.begin() + 1, words.end()));
+        Streams io{in, out};
+        try {
+            if (args.flag("help")) {
+                out << "usage: " << c.usage << "\n\n" << c.details;
+                return 0;
+            }
+            return c.run(args, io);
+        } catch (const UsageError& e) {
+            err << "bratticeworks " << c.name << ": " << e.what() << "\nusage: " << c.usage << '\n';
+            return 2;
+        } catch (const InputError& e) {
+            err << "bratticeworks " << c.name << ": " << e.what() << '\n';
+            return 1;
+        }
+    }
+    err << "bratticeworks: unknown command '" << name << "'\n";
+    print_usage(err);
+    return 2;
+}
+
+}  // namespace bw::cli
