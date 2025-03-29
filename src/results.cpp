@@ -40,9 +40,10 @@ std::vector<double> junction_pressures(const Network& network, const Solution& s
     for (std::size_t i = 0; i < queue.size(); ++i) {
         std::size_t u = queue[i];
         for (std::size_t b : touching[u]) {
-            // Going along a branch the air loses its drop and its regulator, and gains its fan.
-            double gain = solution.fan_pressure[b] - solution.pressure_drop[b] -
-                          solution.regulator_pressure[b];
+            // Going along a branch the air loses its drop and its regulator, and gains its fan
+            // and whatever gravity gives it against the outside air.
+            double gain = solution.fan_pressure[b] + solution.natural_pressure[b] -
+                          solution.pressure_drop[b] - solution.regulator_pressure[b];
             std::size_t from = map[branches[b].from];
             std::size_t to = map[branches[b].to];
             std::size_t v = from == u ? to : from;

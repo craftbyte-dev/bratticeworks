@@ -1,6 +1,7 @@
 #include "bratticeworks/cli.hpp"
 
 #include <array>
+#include <cmath>
 #include <format>
 #include <string_view>
 
@@ -119,6 +120,21 @@ void print_regulators(const Network& n, const Solution& s, std::ostream& out) {
     }
 }
 
+void print_natural(const Network& n, const Solution& s, std::ostream& out) {
+    Table t;
+    t.column("mesh closed by", Table::Align::left).column("Pa");
+    for (const auto& m : s.meshes) {
+        double nvp = natural_ventilation(n, m);
+        if (std::abs(nvp) >= 0.05) {
+            t.row({id_of(n, m.chord), fixed(nvp, 1)});
+        }
+    }
+    if (t.rows() > 0) {
+        out << "\nnatural ventilation\n";
+        t.print(out);
+    }
+}
+
 void print_junctions(const Network& n, const Solution& s, std::ostream& out) {
     auto p = junction_pressures(n, s);
     out << "\njunctions\n";
@@ -149,6 +165,7 @@ int solve_command(Args& args, Streams& io) {
     print_airways(n, s, io.out);
     print_fans(n, s, io.out);
     print_regulators(n, s, io.out);
+    print_natural(n, s, io.out);
     if (junctions) {
         print_junctions(n, s, io.out);
     }
@@ -160,7 +177,9 @@ constexpr std::array<Command, 1> commands{{
      "bratticeworks solve [--junctions] NETWORK",
      "Distributes the air through every airway by the Hardy Cross method and prints each\n"
      "airway's quantity, velocity and pressure drop, the duty of every fan and the regulator\n"
-     "each fixed quantity needs, or the booster it would need where the split is too stiff.\n\n"
+     "each fixed quantity needs, or the booster it would need where the split is too stiff.\n"
+     "Where the air in the shafts differs in density from the outside air, the natural\n"
+     "ventilation pressure around each mesh is printed as well.\n\n"
      "  --junctions   also print the pressure at each junction relative to the surface\n",
      solve_command},
 }};

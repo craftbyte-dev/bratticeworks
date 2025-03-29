@@ -28,6 +28,14 @@ double fan_start(const Network& n, const Branch& b) {
 
 }  // namespace
 
+double natural_ventilation(const Network& network, const Mesh& mesh) {
+    double total = 0;
+    for (const auto& mb : mesh.branches) {
+        total += mb.sign * network.natural_pressure(mb.branch);
+    }
+    return total;
+}
+
 double regulator_resistance(double pressure, double quantity) {
     if (!(pressure > 0) || quantity == 0) {
         return 0;
@@ -48,6 +56,10 @@ Solution solve(const Network& network, const SolveOptions& options) {
 
     Solution s;
     s.meshes = fundamental_meshes(network, roles);
+    s.natural_pressure.resize(branches.size());
+    for (std::size_t i = 0; i < branches.size(); ++i) {
+        s.natural_pressure[i] = network.natural_pressure(i);
+    }
     s.quantity.assign(branches.size(), 0.0);
 
     // Every branch flow is the sum of the flows of the meshes through it, so starting each mesh
@@ -74,7 +86,8 @@ Solution solve(const Network& network, const SolveOptions& options) {
                 const auto& b = branches[mb.branch];
                 double q = s.quantity[mb.branch];
                 auto [fp, fs] = fan_at(network, b, q);
-                residual += mb.sign * (b.resistance * q * std::abs(q) - fp);
+                residual +=
+                    mb.sign * (b.resistance * q * std::abs(q) - fp - s.natural_pressure[mb.branch]);
                 slope += 2.0 * b.resistance * std::abs(q) - fs;
             }
             if (!(slope > 0)) {
@@ -119,7 +132,8 @@ Solution solve(const Network& network, const SolveOptions& options) {
         // The regulator takes up whatever the rest of the mesh leaves unbalanced.
         double residual = 0;
         for (const auto& mb : m.branches) {
-            residual += mb.sign * (s.pressure_drop[mb.branch] - s.fan_pressure[mb.branch]);
+            residual += mb.sign * (s.pressure_drop[mb.branch] - s.fan_pressure[mb.branch] -
+                                   s.natural_pressure[mb.branch]);
         }
         s.regulator_pressure[m.chord] = -residual;
     }

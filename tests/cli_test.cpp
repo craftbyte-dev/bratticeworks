@@ -99,3 +99,13 @@ TEST_CASE("a fixed quantity the split cannot pass asks for a booster", "[cli]") 
     REQUIRE(r.status == 0);
     CHECK_THAT(r.out, ContainsSubstring("booster needed"));
 }
+
+TEST_CASE("solve prints natural ventilation where the shafts differ", "[cli]") {
+    auto plain = run({"solve", "-"}, two_districts);
+    CHECK_THAT(plain.out, !ContainsSubstring("natural ventilation"));
+    std::string text = two_districts;
+    text.replace(text.find("r=0.01 fan=main"), 15, "r=0.01 fan=main density=1.1");
+    auto r = run({"solve", "-"}, text);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, ContainsSubstring("\nnatural ventilation\n"));
+}

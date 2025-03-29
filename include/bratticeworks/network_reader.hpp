@@ -9,7 +9,8 @@ namespace bw {
 
 /// Reads a network from the text of a network file.
 ///
-/// The file is in sections. `[network]` holds `name = ...` and `density = ...`. `[junctions]`
+/// The file is in sections. `[network]` holds `name = ...`, `density = ...` for the mine air and
+/// `outside = ...` for the density of the open air at the surface. `[junctions]`
 /// lists one junction a line as its name, its elevation in metres and, for a shaft top or portal,
 /// the word `surface`. Each `[fan NAME]` section holds optional `degree = ...` and `density = ...`
 /// lines and then the manufacturer's points, one a line, as quantity, pressure and optionally
@@ -23,6 +24,7 @@ namespace bw {
 ///     shock="bend 90 0.5"   a shock loss, as bw::shock::parse reads it; may be repeated
 ///     fan=main              the fan installed in the airway
 ///     fixed=25              a quantity, m^3/s, a regulator in the airway holds
+///     density=1.16          the density of the air in the airway, for natural ventilation
 ///     note="past the sump"  anything worth printing beside the airway
 ///
 /// An airway's resistance is the sum of its r, its Atkinson resistance from k, l and section at

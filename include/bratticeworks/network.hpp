@@ -28,6 +28,7 @@ struct Branch {
     double length = 0;                     ///< m, for reports only
     std::optional<double> fixed_quantity;  ///< m^3/s a regulator or booster must hold
     std::optional<std::size_t> fan;        ///< the fan installed in it, blowing from -> to
+    std::optional<double> density;         ///< kg/m^3 of the air in it, when not the mine's
     std::string note;
 };
 
@@ -36,6 +37,18 @@ class Network {
   public:
     std::string name;
     double density = 1.2;  ///< kg/m^3, the mean density of the mine air
+    /// kg/m^3 of the open air at the surface. Natural ventilation comes from the difference
+    /// between it and the air in the shafts; when it is not given it is taken as `density`.
+    std::optional<double> outside_density;
+
+    /// The density of the air in a branch.
+    double density_in(std::size_t branch) const;
+
+    /// The pressure that gravity gives the air going along a branch from -> to, Pa, measured
+    /// against the outside air at the same depth. It is the branch's share of the natural
+    /// ventilation pressure, and is zero when the branch's air is as dense as the outside air
+    /// or the branch is level.
+    double natural_pressure(std::size_t branch) const;
 
     /// Adds a junction and returns its index. Throws bw::InputError when the name is empty or
     /// already used.

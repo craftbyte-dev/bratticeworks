@@ -61,6 +61,8 @@ void network_setting(Network& n, std::string_view line) {
         n.name = std::string(value);
     } else if (key == "density") {
         n.density = positive(value, "density");
+    } else if (key == "outside") {
+        n.outside_density = positive(value, "outside density");
     } else {
         throw InputError(std::format("unknown network setting '{}'", key));
     }
@@ -158,6 +160,8 @@ void airway_line(Network& n, const std::vector<std::string>& t) {
             b.fan = *f;
         } else if (key == "fixed") {
             b.fixed_quantity = positive(value, "fixed quantity");
+        } else if (key == "density") {
+            b.density = positive(value, "density");
         } else if (key == "note") {
             b.note = std::string(value);
         } else {

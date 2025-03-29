@@ -11,9 +11,9 @@
 /// the power the air takes.
 namespace bw {
 
-/// The pressure at each junction relative to the atmosphere at the surface, Pa, in the order of
-/// the network's junctions. Junctions below an exhausting fan read negative. A network with no
-/// surface junction is referred to its first junction instead.
+/// The pressure at each junction relative to the outside atmosphere at the same elevation, Pa, in
+/// the order of the network's junctions. Junctions below an exhausting fan read negative. A network
+/// with no surface junction is referred to its first junction instead.
 std::vector<double> junction_pressures(const Network& network, const Solution& solution);
 
 /// What a fan is doing.

@@ -6,6 +6,7 @@
 #include <numeric>
 
 #include "bratticeworks/error.hpp"
+#include "bratticeworks/units.hpp"
 
 namespace bw {
 
@@ -61,6 +62,9 @@ std::size_t Network::add_branch(Branch b) {
     if (b.area && !(*b.area > 0)) {
         throw InputError(std::format("airway '{}' has an area of {}", b.id, *b.area));
     }
+    if (b.density && !(*b.density > 0)) {
+        throw InputError(std::format("airway '{}' has an air density of {}", b.id, *b.density));
+    }
     if (b.fixed_quantity && !(*b.fixed_quantity > 0)) {
         throw InputError(
             std::format("airway '{}' is fixed at {} m3/s; give the quantity along "
@@ -86,6 +90,16 @@ std::size_t Network::add_branch(Branch b) {
     }
     branches_.push_back(std::move(b));
     return branches_.size() - 1;
+}
+
+double Network::density_in(std::size_t branch) const {
+    return branches_.at(branch).density.value_or(density);
+}
+
+double Network::natural_pressure(std::size_t branch) const {
+    const auto& b = branches_.at(branch);
+    double fall = junctions_[b.from].elevation - junctions_[b.to].elevation;
+    return (density_in(branch) - outside_density.value_or(density)) * units::gravity * fall;
 }
 
 std::optional<std::size_t> Network::find_junction(std::string_view wanted) const {
