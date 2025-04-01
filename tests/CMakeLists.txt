@@ -14,6 +14,7 @@ add_executable(bratticeworks_tests
   fan_test.cpp
   airway_test.cpp
   cli_test.cpp
+  column_test.cpp
   meshes_test.cpp
   natural_test.cpp
   network_reader_test.cpp
