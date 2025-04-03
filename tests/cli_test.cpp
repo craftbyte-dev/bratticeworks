@@ -41,7 +41,8 @@ TEST_CASE("an unknown command is named", "[cli]") {
 TEST_CASE("every command explains itself", "[cli]") {
     auto r = run({"solve", "--help"});
     CHECK(r.status == 0);
-    CHECK_THAT(r.out, StartsWith("usage: bratticeworks solve [--junctions] NETWORK"));
+    CHECK_THAT(r.out, StartsWith("usage: bratticeworks solve [--junctions] [--json | --csv] "
+                                 "NETWORK"));
     CHECK(run({"help", "solve"}).out == r.out);
 }
 
@@ -67,7 +68,7 @@ TEST_CASE("usage problems show the command's usage", "[cli]") {
     CHECK(r.status == 2);
     CHECK(r.err ==
           "bratticeworks solve: expected a file\nusage: bratticeworks solve [--junctions] "
-          "NETWORK\n");
+          "[--json | --csv] NETWORK\n");
     CHECK(run({"solve", "--colour", "-"}).status == 2);
 }
 
@@ -89,7 +90,7 @@ TEST_CASE("solve prints junction pressures when asked", "[cli]") {
     auto r = run({"solve", "--junctions", "-"}, two_districts);
     REQUIRE(r.status == 0);
     CHECK_THAT(r.out, ContainsSubstring("\njunctions\n"));
-    CHECK_THAT(r.out, ContainsSubstring("DC-TOP (surface)"));
+    CHECK_THAT(r.out, ContainsSubstring("DC-TOP            0.0      0.0  surface"));
 }
 
 TEST_CASE("a fixed quantity the split cannot pass asks for a booster", "[cli]") {
@@ -108,4 +109,27 @@ TEST_CASE("solve prints natural ventilation where the shafts differ", "[cli]") {
     auto r = run({"solve", "-"}, text);
     REQUIRE(r.status == 0);
     CHECK_THAT(r.out, ContainsSubstring("\nnatural ventilation\n"));
+}
+
+TEST_CASE("solve writes JSON", "[cli]") {
+    auto r = run({"solve", "--json", "-"}, two_districts);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("{\n  \"network\": \"Holme Moss\",\n  \"iterations\": "));
+    CHECK_THAT(r.out, ContainsSubstring("\"id\": \"east\""));
+    CHECK_THAT(r.out, ContainsSubstring("\"fixed\": 60,"));
+    CHECK_THAT(r.out, ContainsSubstring("\"fan\": \"main\""));
+    CHECK_THAT(r.out, ContainsSubstring("\"stalled\": false"));
+    CHECK_THAT(r.out, ContainsSubstring("\"surface\": true"));
+    CHECK_THAT(r.out, ContainsSubstring("\"natural_ventilation\": ["));
+    CHECK_THAT(r.out, ContainsSubstring("\"velocity\": null"));
+}
+
+TEST_CASE("solve writes comma separated tables", "[cli]") {
+    auto airways = run({"solve", "--csv", "-"}, two_districts);
+    REQUIRE(airways.status == 0);
+    CHECK_THAT(airways.out, StartsWith("airway,from,to,m3/s,m/s,Pa,Ns2/m8,note\n"));
+    CHECK_THAT(airways.out, ContainsSubstring("\neast,PB,RET,60.00,-,432.0,0.12000,longwall\n"));
+    auto junctions = run({"solve", "--csv", "--junctions", "-"}, two_districts);
+    CHECK_THAT(junctions.out, StartsWith("junction,elevation m,Pa,note\nDC-TOP,0.0,0.0,surface\n"));
+    CHECK(run({"solve", "--csv", "--json", "-"}, two_districts).status == 2);
 }

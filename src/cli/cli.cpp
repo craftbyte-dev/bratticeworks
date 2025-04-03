@@ -7,6 +7,7 @@
 
 #include "args.hpp"
 #include "bratticeworks/error.hpp"
+#include "bratticeworks/json.hpp"
 #include "bratticeworks/lines.hpp"
 #include "bratticeworks/network_reader.hpp"
 #include "bratticeworks/results.hpp"
@@ -31,6 +32,19 @@ struct Command {
     int (*run)(Args&, Streams&);
 };
 
+/// How a command writes its results.
+enum class Format { text, json, csv };
+
+/// Takes --json or --csv from the command line; asking for both is a usage error.
+Format take_format(Args& args) {
+    bool json = args.flag("json");
+    bool csv = args.flag("csv");
+    if (json && csv) {
+        throw UsageError("--json and --csv cannot be given together");
+    }
+    return json ? Format::json : csv ? Format::csv : Format::text;
+}
+
 Network load_network(const std::string& path, Streams& io) {
     if (path == "-") {
         return read_network(text::read_all(io.in));
@@ -47,7 +61,7 @@ std::string id_of(const Network& n, std::size_t branch) {
     return n.branch(branch).id;
 }
 
-void print_airways(const Network& n, const Solution& s, std::ostream& out) {
+Table airway_table(const Network& n, const Solution& s) {
     Table t;
     t.column("airway", Table::Align::left)
         .column("from", Table::Align::left)
@@ -67,7 +81,7 @@ void print_airways(const Network& n, const Solution& s, std::ostream& out) {
                fixed_or_dash(velocity(n, s, i), 2), fixed(s.pressure_drop[i], 1),
                fixed(b.resistance, 5), note});
     }
-    t.print(out);
+    return t;
 }
 
 void print_fans(const Network& n, const Solution& s, std::ostream& out) {
@@ -135,20 +149,93 @@ void print_natural(const Network& n, const Solution& s, std::ostream& out) {
     }
 }
 
-void print_junctions(const Network& n, const Solution& s, std::ostream& out) {
+Table junction_table(const Network& n, const Solution& s) {
     auto p = junction_pressures(n, s);
-    out << "\njunctions\n";
     Table t;
-    t.column("junction", Table::Align::left).column("elevation m").column("Pa");
+    t.column("junction", Table::Align::left)
+        .column("elevation m")
+        .column("Pa")
+        .column("", Table::Align::left);
     for (std::size_t j = 0; j < n.junctions().size(); ++j) {
         const auto& jn = n.junction(j);
-        t.row({jn.name + (jn.surface ? " (surface)" : ""), fixed(jn.elevation, 1), fixed(p[j], 1)});
+        t.row({jn.name, fixed(jn.elevation, 1), fixed(p[j], 1), jn.surface ? "surface" : ""});
     }
-    t.print(out);
+    return t;
+}
+
+void write_json(const Network& n, const Solution& s, std::ostream& out) {
+    JsonWriter w(out);
+    w.begin_object();
+    w.field("network", n.name).field("iterations", s.iterations);
+    w.key("airways").begin_array();
+    for (std::size_t i = 0; i < n.branches().size(); ++i) {
+        const auto& b = n.branch(i);
+        w.begin_object()
+            .field("id", b.id)
+            .field("from", n.junction(b.from).name)
+            .field("to", n.junction(b.to).name)
+            .field("quantity", s.quantity[i])
+            .field("velocity", velocity(n, s, i))
+            .field("pressure_drop", s.pressure_drop[i])
+            .field("resistance", b.resistance);
+        w.key("fan");
+        if (b.fan) {
+            w.value(n.fan(*b.fan).name);
+        } else {
+            w.null();
+        }
+        w.field("fixed", b.fixed_quantity);
+        w.key("regulator_pressure");
+        if (b.fixed_quantity) {
+            w.value(s.regulator_pressure[i]);
+        } else {
+            w.null();
+        }
+        w.field("note", b.note).end_object();
+    }
+    w.end_array();
+    w.key("fans").begin_array();
+    for (const auto& d : fan_duties(n, s)) {
+        w.begin_object()
+            .field("name", n.fan(d.fan).name)
+            .field("airway", id_of(n, d.branch))
+            .field("quantity", d.quantity)
+            .field("pressure", d.pressure)
+            .field("air_power", d.air_power)
+            .field("shaft_power", d.shaft_power)
+            .field("efficiency", d.efficiency)
+            .field("stalled", d.stalled)
+            .field("off_curve", d.off_curve)
+            .end_object();
+    }
+    w.end_array();
+    auto p = junction_pressures(n, s);
+    w.key("junctions").begin_array();
+    for (std::size_t j = 0; j < n.junctions().size(); ++j) {
+        const auto& jn = n.junction(j);
+        w.begin_object()
+            .field("name", jn.name)
+            .field("elevation", jn.elevation)
+            .field("surface", jn.surface)
+            .field("pressure", p[j])
+            .end_object();
+    }
+    w.end_array();
+    w.key("natural_ventilation").begin_array();
+    for (const auto& m : s.meshes) {
+        w.begin_object()
+            .field("chord", id_of(n, m.chord))
+            .field("pressure", natural_ventilation(n, m))
+            .end_object();
+    }
+    w.end_array();
+    w.end_object();
+    w.finish();
 }
 
 int solve_command(Args& args, Streams& io) {
     bool junctions = args.flag("junctions");
+    auto format = take_format(args);
     auto files = args.finish(1, 1);
     auto n = load_network(files[0], io);
     Solution s;
@@ -157,30 +244,42 @@ int solve_command(Args& args, Streams& io) {
     } catch (const NetworkError& e) {
         throw InputError(e.what());
     }
+    if (format == Format::json) {
+        write_json(n, s, io.out);
+        return 0;
+    }
+    if (format == Format::csv) {
+        (junctions ? junction_table(n, s) : airway_table(n, s)).print_csv(io.out);
+        return 0;
+    }
     std::string title = n.name.empty() ? "Network" : n.name;
     io.out << std::format("{}: {}, {}, {}; settled in {}\n\n", title,
                           count(n.branches().size(), "airway"),
                           count(n.junctions().size(), "junction"), count(n.fans().size(), "fan"),
                           count(static_cast<std::size_t>(s.iterations), "iteration"));
-    print_airways(n, s, io.out);
+    airway_table(n, s).print(io.out);
     print_fans(n, s, io.out);
     print_regulators(n, s, io.out);
     print_natural(n, s, io.out);
     if (junctions) {
-        print_junctions(n, s, io.out);
+        io.out << "\njunctions\n";
+        junction_table(n, s).print(io.out);
     }
     return 0;
 }
 
 constexpr std::array<Command, 1> commands{{
     {"solve", "work out how the air divides through a network",
-     "bratticeworks solve [--junctions] NETWORK",
+     "bratticeworks solve [--junctions] [--json | --csv] NETWORK",
      "Distributes the air through every airway by the Hardy Cross method and prints each\n"
      "airway's quantity, velocity and pressure drop, the duty of every fan and the regulator\n"
      "each fixed quantity needs, or the booster it would need where the split is too stiff.\n"
      "Where the air in the shafts differs in density from the outside air, the natural\n"
      "ventilation pressure around each mesh is printed as well.\n\n"
-     "  --junctions   also print the pressure at each junction relative to the surface\n",
+     "  --junctions   also print the pressure at each junction against the outside air\n"
+     "  --json        write the airways, fans, junctions and natural ventilation as JSON\n"
+     "  --csv         write the airway table, or with --junctions the junction table, as\n"
+     "                comma separated values\n",
      solve_command},
 }};
 
