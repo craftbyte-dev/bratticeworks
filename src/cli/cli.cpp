@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "args.hpp"
+#include "bratticeworks/check.hpp"
 #include "bratticeworks/error.hpp"
 #include "bratticeworks/json.hpp"
 #include "bratticeworks/lines.hpp"
@@ -233,17 +234,42 @@ void write_json(const Network& n, const Solution& s, std::ostream& out) {
     w.finish();
 }
 
+Solution solved(const Network& n) {
+    try {
+        return solve(n);
+    } catch (const NetworkError& e) {
+        throw InputError(e.what());
+    }
+}
+
+int check_command(Args& args, Streams& io) {
+    CheckLimits limits;
+    limits.min_velocity = args.number("min-velocity").value_or(limits.min_velocity);
+    limits.max_velocity = args.number("max-velocity").value_or(limits.max_velocity);
+    if (!(limits.min_velocity >= 0) || !(limits.max_velocity > limits.min_velocity)) {
+        throw UsageError("the velocity limits must be at least zero, lowest first");
+    }
+    auto files = args.finish(1, 1);
+    auto n = load_network(files[0], io);
+    auto findings = check(n, solved(n), limits);
+    if (findings.empty()) {
+        io.out << "nothing to report\n";
+        return 0;
+    }
+    bool serious = false;
+    for (const auto& f : findings) {
+        io.out << std::format("{}: {} {}\n", level_name(f.level), f.subject, f.message);
+        serious = serious || f.level != Finding::Level::note;
+    }
+    return serious ? 3 : 0;
+}
+
 int solve_command(Args& args, Streams& io) {
     bool junctions = args.flag("junctions");
     auto format = take_format(args);
     auto files = args.finish(1, 1);
     auto n = load_network(files[0], io);
-    Solution s;
-    try {
-        s = solve(n);
-    } catch (const NetworkError& e) {
-        throw InputError(e.what());
-    }
+    auto s = solved(n);
     if (format == Format::json) {
         write_json(n, s, io.out);
         return 0;
@@ -268,7 +294,17 @@ int solve_command(Args& args, Streams& io) {
     return 0;
 }
 
-constexpr std::array<Command, 1> commands{{
+constexpr std::array<Command, 2> commands{{
+    {"check", "look over a solved network for trouble",
+     "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] NETWORK",
+     "Solves the network and reports airways too slow or too fast, airways that carry almost\n"
+     "nothing or run backwards, dead ends, fans stalled or off their curves, fixed quantities\n"
+     "that need a booster, and air recirculating round a loop that never reaches the surface.\n"
+     "Exits with 3 when there is a warning or a problem and 1 when the network cannot be\n"
+     "read or solved.\n\n"
+     "  --min-velocity M/S   slowest air allowed where an airway's area is known; 0.25\n"
+     "  --max-velocity M/S   fastest air allowed; 6\n",
+     check_command},
     {"solve", "work out how the air divides through a network",
      "bratticeworks solve [--junctions] [--json | --csv] NETWORK",
      "Distributes the air through every airway by the Hardy Cross method and prints each\n"

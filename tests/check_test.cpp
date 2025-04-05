@@ -1,0 +1,128 @@
+#include "bratticeworks/check.hpp"
+
+#include <algorithm>
+#include <string>
+
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
+
+#include "support.hpp"
+
+using bw::Finding;
+using Catch::Matchers::ContainsSubstring;
+using support::edge;
+using support::single_loop;
+
+namespace {
+
+const Finding* about(const std::vector<Finding>& all, const std::string& subject) {
+    auto it = std::find_if(all.begin(), all.end(),
+                           [&](const Finding& f) { return f.subject == subject; });
+    return it == all.end() ? nullptr : &*it;
+}
+
+/// A main fan exhausting the mine and a booster underground that pushes air round a loop: from B
+/// through the booster to C and back to A through a leaky crosscut.
+bw::Network with_booster() {
+    auto n = single_loop(0.01, 0.03, 0.01);
+    auto booster = n.add_fan(support::main_fan("booster"));
+    auto c = n.add_junction({"C", -400, false});
+    auto fb = edge("booster-drift", 3, c, 0.01);
+    fb.fan = booster;
+    n.add_branch(fb);
+    n.add_branch(edge("leak", c, 2, 0.02));
+    return n;
+}
+
+}  // namespace
+
+TEST_CASE("a healthy network has nothing to report", "[check]") {
+    auto n = single_loop(0.01, 0.03, 0.01);
+    auto s = bw::solve(n);
+    CHECK(bw::check(n, s).empty());
+}
+
+TEST_CASE("velocities outside the limits are warned about", "[check]") {
+    auto n = single_loop(0.01, 0.03, 0.01);
+    n.branch(0).area = 20.0;    // 10 m/s
+    n.branch(1).area = 1000.0;  // 0.2 m/s
+    auto s = bw::solve(n);
+    auto f = bw::check(n, s);
+    REQUIRE(about(f, "downcast"));
+    CHECK_THAT(about(f, "downcast")->message, ContainsSubstring("10.00 m/s, above the 6.00"));
+    REQUIRE(about(f, "workings"));
+    CHECK_THAT(about(f, "workings")->message, ContainsSubstring("0.20 m/s, below the 0.25"));
+    bw::CheckLimits loose;
+    loose.max_velocity = 12.0;
+    loose.min_velocity = 0.1;
+    CHECK(bw::check(n, s, loose).empty());
+}
+
+TEST_CASE("dead ends and still airways", "[check]") {
+    auto n = single_loop(0.01, 0.03, 0.01);
+    auto d = n.add_junction({"HEADING", -410, false});
+    n.add_branch(edge("blind", 2, d, 0.5));
+    auto f = bw::check(n, bw::solve(n));
+    REQUIRE(about(f, "HEADING"));
+    CHECK(about(f, "HEADING")->level == Finding::Level::warning);
+    REQUIRE(about(f, "blind"));
+    CHECK(about(f, "blind")->message == "carries almost no air");
+}
+
+TEST_CASE("airways running backwards are noted", "[check]") {
+    auto n = single_loop(0.01, 0.03, 0.01);
+    std::swap(n.branch(1).from, n.branch(1).to);
+    // Reversing the drawing of the workings would leave the fan pulling against it, so draw a
+    // second, reversed copy beside it instead.
+    std::swap(n.branch(1).from, n.branch(1).to);
+    n.add_branch(edge("backwards", 3, 2, 0.03));
+    auto f = bw::check(n, bw::solve(n));
+    REQUIRE(about(f, "backwards"));
+    CHECK(about(f, "backwards")->level == Finding::Level::note);
+    CHECK_THAT(about(f, "backwards")->message, ContainsSubstring("from PIT-BOTTOM to RETURN"));
+}
+
+TEST_CASE("a stalled fan and a needed booster are problems", "[check]") {
+    auto n = single_loop(0.01, 0.03, 0.01);
+    n.branch(1).fixed_quantity = 30.0;
+    auto f = bw::check(n, bw::solve(n));
+    REQUIRE(about(f, "main"));
+    CHECK(about(f, "main")->level == Finding::Level::problem);
+    CHECK_THAT(about(f, "main")->message, ContainsSubstring("is stalled at 30.00 m3/s"));
+
+    auto m = single_loop(0.01, 0.03, 0.01);
+    m.add_branch(edge("second", 2, 3, 0.12));
+    m.branch(3).fixed_quantity = 150.0;
+    auto g = bw::check(m, bw::solve(m));
+    REQUIRE(about(g, "second"));
+    CHECK(about(g, "second")->level == Finding::Level::problem);
+    CHECK_THAT(about(g, "second")->message, ContainsSubstring("without a booster of"));
+}
+
+TEST_CASE("a fan off the end of its curve is warned about", "[check]") {
+    auto n = single_loop(0.002, 0.004, 0.002);
+    auto f = bw::check(n, bw::solve(n));
+    REQUIRE(about(f, "main"));
+    CHECK(about(f, "main")->level == Finding::Level::warning);
+    CHECK_THAT(about(f, "main")->message, ContainsSubstring("beyond the points"));
+}
+
+TEST_CASE("a booster driving air round a loop underground is recirculating", "[check]") {
+    auto n = with_booster();
+    auto s = bw::solve(n);
+    auto f = bw::check(n, s);
+    auto it = std::find_if(f.begin(), f.end(), [](const Finding& x) {
+        return x.message.find("recirculates") != std::string::npos;
+    });
+    REQUIRE(it != f.end());
+    CHECK(it->level == Finding::Level::problem);
+    CHECK_THAT(it->message, ContainsSubstring("fan booster recirculates air round a loop of 3"));
+    // Problems are listed before anything else.
+    CHECK(f.front().level == Finding::Level::problem);
+}
+
+TEST_CASE("levels have names", "[check]") {
+    CHECK(std::string(bw::level_name(Finding::Level::note)) == "note");
+    CHECK(std::string(bw::level_name(Finding::Level::warning)) == "warning");
+    CHECK(std::string(bw::level_name(Finding::Level::problem)) == "problem");
+}

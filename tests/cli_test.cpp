@@ -133,3 +133,14 @@ TEST_CASE("solve writes comma separated tables", "[cli]") {
     CHECK_THAT(junctions.out, StartsWith("junction,elevation m,Pa,note\nDC-TOP,0.0,0.0,surface\n"));
     CHECK(run({"solve", "--csv", "--json", "-"}, two_districts).status == 2);
 }
+
+TEST_CASE("check reports and exits with 3 when there is something to look at", "[cli]") {
+    auto fine = run({"check", "-"}, two_districts);
+    CHECK(fine.status == 3);
+    CHECK_THAT(fine.out, ContainsSubstring("warning: west air moves at 7.79 m/s, above the 6.00"));
+    auto loose = run({"check", "--max-velocity", "8", "-"}, two_districts);
+    CHECK(loose.status == 0);
+    CHECK(loose.out == "nothing to report\n");
+    CHECK(run({"check", "--max-velocity", "0.1", "-"}, two_districts).status == 2);
+    CHECK(run({"check", "--min-velocity", "-1", "-"}, two_districts).status == 2);
+}

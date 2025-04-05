@@ -20,11 +20,12 @@ include(GNUInstallDirs)
 
 add_library(bratticeworks_core
   src/air.cpp
+  src/airway.cpp
+  src/check.cpp
   src/column.cpp
   src/fan.cpp
   src/json.cpp
   src/lines.cpp
-  src/airway.cpp
   src/meshes.cpp
   src/network.cpp
   src/network_reader.cpp
