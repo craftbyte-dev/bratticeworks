@@ -11,6 +11,7 @@
 #include "bratticeworks/json.hpp"
 #include "bratticeworks/lines.hpp"
 #include "bratticeworks/network_reader.hpp"
+#include "bratticeworks/regulator.hpp"
 #include "bratticeworks/results.hpp"
 #include "bratticeworks/solver.hpp"
 #include "bratticeworks/table.hpp"
@@ -119,14 +120,20 @@ void print_regulators(const Network& n, const Solution& s, std::ostream& out) {
         .column("m3/s")
         .column("Pa")
         .column("Ns2/m8")
+        .column("opening m2")
         .column("", Table::Align::left);
     for (std::size_t i = 0; i < n.branches().size(); ++i) {
         if (!n.branch(i).fixed_quantity) {
             continue;
         }
         double p = s.regulator_pressure[i];
+        const auto& area = n.branch(i).area;
+        std::string opening = "-";
+        if (p > 0 && area) {
+            opening = fixed(regulator::opening(p, *area, s.quantity[i], n.density_in(i)), 2);
+        }
         t.row({id_of(n, i), fixed(s.quantity[i], 2), fixed(std::abs(p), 1),
-               p > 0 ? fixed(regulator_resistance(p, s.quantity[i]), 5) : "-",
+               p > 0 ? fixed(regulator_resistance(p, s.quantity[i]), 5) : "-", opening,
                p > 0 ? "regulator" : "booster needed"});
     }
     if (t.rows() > 0) {
@@ -309,7 +316,8 @@ constexpr std::array<Command, 2> commands{{
      "bratticeworks solve [--junctions] [--json | --csv] NETWORK",
      "Distributes the air through every airway by the Hardy Cross method and prints each\n"
      "airway's quantity, velocity and pressure drop, the duty of every fan and the regulator\n"
-     "each fixed quantity needs, or the booster it would need where the split is too stiff.\n"
+     "each fixed quantity needs, with the opening to cut where the airway's section is known,\n"
+     "or the booster it would need where the split is too stiff.\n"
      "Where the air in the shafts differs in density from the outside air, the natural\n"
      "ventilation pressure around each mesh is printed as well.\n\n"
      "  --junctions   also print the pressure at each junction against the outside air\n"

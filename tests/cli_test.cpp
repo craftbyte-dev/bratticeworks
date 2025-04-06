@@ -144,3 +144,12 @@ TEST_CASE("check reports and exits with 3 when there is something to look at", "
     CHECK(run({"check", "--max-velocity", "0.1", "-"}, two_districts).status == 2);
     CHECK(run({"check", "--min-velocity", "-1", "-"}, two_districts).status == 2);
 }
+
+TEST_CASE("solve gives the opening of a regulator in an airway of known section", "[cli]") {
+    std::string text = two_districts;
+    text.replace(text.find("fixed=60"), 8, "fixed=60 section=\"rect 5x4\"");
+    auto r = run({"solve", "-"}, text);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, ContainsSubstring("opening m2"));
+    CHECK_THAT(r.out, ContainsSubstring("  east    60.00  296.1  0.08224        3.66  regulator"));
+}

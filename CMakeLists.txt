@@ -30,6 +30,7 @@ add_library(bratticeworks_core
   src/network.cpp
   src/network_reader.cpp
   src/numeric.cpp
+  src/regulator.cpp
   src/results.cpp
   src/shock.cpp
   src/solver.cpp
