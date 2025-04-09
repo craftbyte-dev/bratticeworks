@@ -271,6 +271,69 @@ int check_command(Args& args, Streams& io) {
     return serious ? 3 : 0;
 }
 
+FanCurve load_fan(const std::string& path, Streams& io) {
+    return read_fan_curve(path == "-" ? text::read_all(io.in) : text::read_file(path));
+}
+
+std::string percent(const std::optional<double>& e) {
+    return e ? fixed(*e * 100.0, 1) : "-";
+}
+
+int fan_command(Args& args, Streams& io) {
+    auto resistance = args.number("resistance");
+    auto speed = args.number("speed");
+    auto density = args.number("density");
+    auto files = args.finish(1, 1);
+    if (resistance && !(*resistance >= 0)) {
+        throw UsageError("--resistance cannot be negative");
+    }
+    if ((speed && !(*speed > 0)) || (density && !(*density > 0))) {
+        throw UsageError("--speed and --density must be positive");
+    }
+    auto curve = load_fan(files[0], io);
+    if (speed || density) {
+        curve = curve.scaled(speed.value_or(1.0), density.value_or(curve.density()));
+    }
+    io.out << std::format("fitted to {} points within {:.1f} Pa; stall at {:.2f} m3/s, {:.0f} Pa\n",
+                          curve.points().size(), curve.rms_error(), curve.stall_quantity(),
+                          curve.pressure(curve.stall_quantity()));
+    if (speed || density) {
+        io.out << std::format("scaled to {:.3f} of the rated speed at {:.3f} kg/m3\n",
+                              curve.speed_ratio(), curve.density());
+    }
+    io.out << '\n';
+    Table t;
+    t.column("m3/s").column("Pa").column("shaft kW").column("eff %");
+    const int steps = 10;
+    double lo = curve.min_quantity();
+    double hi = curve.max_quantity();
+    for (int i = 0; i <= steps; ++i) {
+        double q = lo + (hi - lo) * i / steps;
+        t.row({fixed(q, 2), fixed(curve.pressure(q), 0), fixed_or_dash(curve.power(q), 1),
+               percent(curve.efficiency(q))});
+    }
+    t.print(io.out);
+    if (resistance) {
+        io.out << '\n';
+        auto q = curve.operating_point(*resistance);
+        if (!q) {
+            io.out << std::format(
+                "the fan cannot meet {:.5f} Ns2/m8 on the stable side of its "
+                "curve\n",
+                *resistance);
+            return 3;
+        }
+        io.out << std::format("against {:.5f} Ns2/m8 the fan runs at {:.2f} m3/s and {:.0f} Pa",
+                              *resistance, *q, curve.pressure(*q));
+        if (auto p = curve.power(*q)) {
+            io.out << std::format(", {:.1f} kW at {}% efficiency", *p,
+                                  percent(curve.efficiency(*q)));
+        }
+        io.out << '\n';
+    }
+    return 0;
+}
+
 int solve_command(Args& args, Streams& io) {
     bool junctions = args.flag("junctions");
     auto format = take_format(args);
@@ -301,7 +364,7 @@ int solve_command(Args& args, Streams& io) {
     return 0;
 }
 
-constexpr std::array<Command, 2> commands{{
+constexpr std::array<Command, 3> commands{{
     {"check", "look over a solved network for trouble",
      "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] NETWORK",
      "Solves the network and reports airways too slow or too fast, airways that carry almost\n"
@@ -312,6 +375,15 @@ constexpr std::array<Command, 2> commands{{
      "  --min-velocity M/S   slowest air allowed where an airway's area is known; 0.25\n"
      "  --max-velocity M/S   fastest air allowed; 6\n",
      check_command},
+    {"fan", "fit a fan curve and find its duty",
+     "bratticeworks fan [--resistance R] [--speed RATIO] [--density KG/M3] CURVE",
+     "Fits the manufacturer's points of a fan curve, one a line as quantity, pressure and\n"
+     "optionally shaft power, and prints the fitted curve across them with the stall point\n"
+     "at the peak of the pressure. Exits with 3 when the fan cannot meet the resistance.\n\n"
+     "  --resistance R     find where the fan meets a system of R Ns2/m8\n"
+     "  --speed RATIO      run the fan at this fraction of the speed of its curve\n"
+     "  --density KG/M3    run the fan in air of this density\n",
+     fan_command},
     {"solve", "work out how the air divides through a network",
      "bratticeworks solve [--junctions] [--json | --csv] NETWORK",
      "Distributes the air through every airway by the Hardy Cross method and prints each\n"

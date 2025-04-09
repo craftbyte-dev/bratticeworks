@@ -153,3 +153,54 @@ TEST_CASE("solve gives the opening of a regulator in an airway of known section"
     CHECK_THAT(r.out, ContainsSubstring("opening m2"));
     CHECK_THAT(r.out, ContainsSubstring("  east    60.00  296.1  0.08224        3.66  regulator"));
 }
+
+namespace {
+
+const char* const fan_curve = R"(# Main fan at 740 rpm
+degree = 2
+40   2640  280
+120  2960  440
+200  2000  600
+240  1040  680
+)";
+
+}  // namespace
+
+TEST_CASE("fan fits a curve and prints it", "[cli]") {
+    auto r = run({"fan", "-"}, fan_curve);
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out,
+               StartsWith("fitted to 4 points within 0.0 Pa; stall at 100.00 m3/s, 3000 Pa"));
+    CHECK_THAT(r.out, ContainsSubstring("   40.00  2640     280.0   37.7"));
+    CHECK_THAT(r.out, ContainsSubstring("  240.00  1040     680.0   36.7"));
+}
+
+TEST_CASE("fan finds the duty against a resistance", "[cli]") {
+    auto r = run({"fan", "--resistance", "0.05", "-"}, fan_curve);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, ContainsSubstring("against 0.05000 Ns2/m8 the fan runs at 200.00 m3/s and "
+                                        "2000 Pa, 600.0 kW at 66.7% efficiency\n"));
+    auto stiff = run({"fan", "--resistance", "0.5", "-"}, fan_curve);
+    CHECK(stiff.status == 3);
+    CHECK_THAT(stiff.out, ContainsSubstring("cannot meet 0.50000"));
+}
+
+TEST_CASE("fan scales the curve by the fan laws", "[cli]") {
+    auto r = run({"fan", "--speed", "0.9", "--resistance", "0.05", "-"}, fan_curve);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, ContainsSubstring("scaled to 0.900 of the rated speed at 1.200 kg/m3"));
+    CHECK_THAT(r.out, ContainsSubstring("runs at 180.00 m3/s"));
+    auto thin = run({"fan", "--density", "1.0", "-"}, fan_curve);
+    CHECK_THAT(thin.out, ContainsSubstring("stall at 100.00 m3/s, 2500 Pa"));
+}
+
+TEST_CASE("fan refuses what it cannot use", "[cli]") {
+    CHECK(run({"fan", "--speed", "0", "-"}, fan_curve).status == 2);
+    CHECK(run({"fan", "--resistance", "-1", "-"}, fan_curve).status == 2);
+    auto empty = run({"fan", "-"}, "# nothing\n");
+    CHECK(empty.status == 1);
+    CHECK_THAT(empty.err, ContainsSubstring("no points"));
+    auto bad = run({"fan", "-"}, "degree = 2\n40 x\n");
+    CHECK(bad.err == "bratticeworks fan: line 2: pressure 'x' is not a number\n");
+}

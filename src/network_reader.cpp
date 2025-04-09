@@ -285,4 +285,18 @@ Network read_network_file(const std::filesystem::path& path) {
     return read_network(text::read_file(path));
 }
 
+FanCurve read_fan_curve(std::string_view all) {
+    FanDraft fan;
+    for (const auto& [number, raw] : text::lines(all)) {
+        auto line = text::strip_comment(raw);
+        if (!line.empty()) {
+            at_line(number, [&] { fan_line(fan, line); });
+        }
+    }
+    if (fan.points.empty()) {
+        throw InputError("the fan curve has no points");
+    }
+    return FanCurve::fit(std::move(fan.points), fan.degree, fan.density);
+}
+
 }  // namespace bw

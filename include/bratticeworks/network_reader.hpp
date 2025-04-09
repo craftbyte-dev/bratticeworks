@@ -35,4 +35,8 @@ Network read_network(std::string_view text);
 /// Reads a network file from disk.
 Network read_network_file(const std::filesystem::path& path);
 
+/// Reads a fan curve on its own: the lines of a `[fan NAME]` section without the header, as
+/// optional `degree = ...` and `density = ...` settings and then one point a line.
+FanCurve read_fan_curve(std::string_view text);
+
 }  // namespace bw
