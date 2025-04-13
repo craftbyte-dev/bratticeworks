@@ -34,6 +34,7 @@ add_library(bratticeworks_core
   src/results.cpp
   src/shock.cpp
   src/solver.cpp
+  src/survey.cpp
   src/table.cpp
   src/text.cpp
   src/units.cpp)

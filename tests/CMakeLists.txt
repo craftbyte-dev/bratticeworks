@@ -26,6 +26,7 @@ add_executable(bratticeworks_tests
   results_test.cpp
   shock_test.cpp
   solver_test.cpp
+  survey_test.cpp
   table_test.cpp
   text_test.cpp
   units_test.cpp)
