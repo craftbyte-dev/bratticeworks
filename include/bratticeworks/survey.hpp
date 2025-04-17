@@ -25,11 +25,44 @@ struct SurveyLeg {
     std::optional<double> density;  ///< kg/m^3 of the air in the leg, when measured
 };
 
+/// A station of a barometer survey: where the barometer and the hygrometer were read.
+struct Station {
+    std::string name;
+    double elevation = 0;           ///< m
+    double pressure = 0;            ///< Pa, as read
+    std::optional<double> dry;      ///< dry bulb, C
+    std::optional<double> wet;      ///< wet bulb, C
+    std::optional<double> minutes;  ///< time of the reading, minutes after midnight
+};
+
+/// A reading of the base barometer left at the surface while the survey went round, which
+/// shows how the weather moved the pressure during the day.
+struct BaseReading {
+    double minutes = 0;
+    double pressure = 0;
+};
+
 /// A pressure survey.
 struct Survey {
     std::string name;
     std::string date;
     double density = 1.2;  ///< taken for any leg that gives no density of its own
+    std::vector<Station> stations;
+    std::vector<BaseReading> base;
+
+    /// A station by name, or nothing.
+    const Station* station(std::string_view name) const;
+
+    /// A station's pressure with the weather's drift since the first base reading taken out.
+    double corrected_pressure(const Station& station) const;
+
+    /// The density of the air at a station, from its wet and dry bulbs, or the survey's
+    /// density when they were not read.
+    double density_at(const Station& station) const;
+
+    /// The frictional drop between two stations by the barometer: the difference of their
+    /// corrected pressures plus the weight of the air between them.
+    double barometer_drop(const Station& from, const Station& to) const;
 
     /// The density of the air in a leg.
     double density_of(const SurveyLeg& leg) const { return leg.density.value_or(density); }
@@ -50,10 +83,13 @@ struct LegReduction {
 /// for a leg that carried no air, which no resistance can be found from.
 std::vector<LegReduction> reduce(const Survey& survey);
 
-/// Reads a survey sheet. `[survey]` holds `name`, `date` and `density`. `[legs]` lists one leg a
-/// line as the airway, the station it starts at and the station it ends at, then:
+/// Reads a survey sheet. `[survey]` holds `name`, `date` and `density`. `[stations]` lists the
+/// barometer stations as name, elevation, pressure in Pa and optionally dry bulb, wet bulb and
+/// the time as HH:MM. `[base]` lists the base barometer as time and pressure. `[legs]` lists one
+/// leg a line as the airway, the station it starts at and the station it ends at, then:
 ///
-///     drop=125         the frictional pressure drop the gauge read, Pa
+///     drop=125         the frictional pressure drop the gauge read, Pa; without it the drop is
+///                      reduced from the barometer readings at the two stations
 ///     quantity=42.5    the quantity, m^3/s
 ///     l=450            the length of the leg, m
 ///     section="..."    its cross section

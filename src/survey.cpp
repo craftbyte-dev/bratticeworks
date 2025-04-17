@@ -3,6 +3,7 @@
 #include <cmath>
 #include <format>
 
+#include "bratticeworks/air.hpp"
 #include "bratticeworks/error.hpp"
 #include "bratticeworks/lines.hpp"
 #include "bratticeworks/text.hpp"
@@ -12,7 +13,18 @@ namespace bw {
 
 namespace {
 
-enum class Part { none, survey, legs };
+enum class Part { none, survey, stations, base, legs };
+
+/// "09:42" as minutes after midnight.
+double clock(std::string_view s) {
+    auto colon = s.find(':');
+    auto h = colon == std::string_view::npos ? std::nullopt : text::integer(s.substr(0, colon));
+    auto m = colon == std::string_view::npos ? std::nullopt : text::integer(s.substr(colon + 1));
+    if (!h || !m || *h < 0 || *h > 23 || *m < 0 || *m > 59 || s.size() - colon != 3) {
+        throw InputError(std::format("a time is HH:MM, not '{}'", s));
+    }
+    return *h * 60.0 + *m;
+}
 
 double number(std::string_view s, std::string_view what) {
     auto v = text::number(s);
@@ -48,7 +60,42 @@ void setting(Survey& survey, std::string_view line) {
     }
 }
 
-SurveyLeg leg(const std::vector<std::string>& t, int line) {
+Station station_line(std::string_view line) {
+    auto f = text::fields(line);
+    if (f.size() < 3 || f.size() > 6) {
+        throw InputError(
+            "a station is a name, an elevation, a pressure and optionally the dry "
+            "bulb, wet bulb and time");
+    }
+    Station st;
+    st.name = std::string(f[0]);
+    st.elevation = number(f[1], "elevation");
+    st.pressure = positive(f[2], "pressure");
+    if (f.size() >= 4) {
+        st.dry = number(f[3], "dry bulb");
+    }
+    if (f.size() >= 5) {
+        st.wet = number(f[4], "wet bulb");
+        if (*st.wet > *st.dry) {
+            throw InputError(
+                std::format("the wet bulb {} reads above the dry bulb {}", f[4], f[3]));
+        }
+    }
+    if (f.size() == 6) {
+        st.minutes = clock(f[5]);
+    }
+    return st;
+}
+
+BaseReading base_line(std::string_view line) {
+    auto f = text::fields(line);
+    if (f.size() != 2) {
+        throw InputError("a base reading is a time and a pressure");
+    }
+    return {clock(f[0]), positive(f[1], "pressure")};
+}
+
+SurveyLeg leg(const Survey& survey, const std::vector<std::string>& t, int line) {
     if (t.size() < 3) {
         throw InputError("a leg needs an airway, a from station and a to station");
     }
@@ -82,13 +129,73 @@ SurveyLeg leg(const std::vector<std::string>& t, int line) {
             throw InputError(std::format("unknown leg field '{}'", key));
         }
     }
-    if (!drop || !quantity) {
-        throw InputError(std::format("leg {} needs both drop= and quantity=", l.airway));
+    if (!quantity) {
+        throw InputError(std::format("leg {} needs quantity=", l.airway));
+    }
+    if (!drop) {
+        const Station* a = survey.station(l.from);
+        const Station* b = survey.station(l.to);
+        if (!a || !b) {
+            throw InputError(std::format("leg {} has no drop= and no barometer reading at {}",
+                                         l.airway, a ? l.to : l.from));
+        }
+        l.frictional_drop = survey.barometer_drop(*a, *b);
+        if (!l.density) {
+            l.density = 0.5 * (survey.density_at(*a) + survey.density_at(*b));
+        }
     }
     return l;
 }
 
 }  // namespace
+
+const Station* Survey::station(std::string_view wanted) const {
+    for (const auto& s : stations) {
+        if (s.name == wanted) {
+            return &s;
+        }
+    }
+    return nullptr;
+}
+
+double Survey::corrected_pressure(const Station& st) const {
+    if (base.empty() || !st.minutes) {
+        return st.pressure;
+    }
+    // The base barometer at the time of the reading, between the readings either side of it.
+    double t = *st.minutes;
+    double at = base.front().pressure;
+    if (t >= base.back().minutes) {
+        at = base.back().pressure;
+    } else {
+        for (std::size_t i = 1; i < base.size(); ++i) {
+            if (t <= base[i].minutes) {
+                const auto& a = base[i - 1];
+                const auto& b = base[i];
+                double f = b.minutes > a.minutes ? (t - a.minutes) / (b.minutes - a.minutes) : 0;
+                at = t <= a.minutes ? a.pressure : a.pressure + f * (b.pressure - a.pressure);
+                break;
+            }
+        }
+    }
+    return st.pressure - (at - base.front().pressure);
+}
+
+double Survey::density_at(const Station& st) const {
+    if (!st.dry) {
+        return density;
+    }
+    if (st.wet) {
+        return air::from_psychrometer(st.pressure, *st.dry, *st.wet).density;
+    }
+    return air::dry_density(st.pressure, *st.dry);
+}
+
+double Survey::barometer_drop(const Station& from, const Station& to) const {
+    double mean = 0.5 * (density_at(from) + density_at(to));
+    return corrected_pressure(from) - corrected_pressure(to) +
+           mean * units::gravity * (from.elevation - to.elevation);
+}
 
 std::vector<LegReduction> reduce(const Survey& survey) {
     std::vector<LegReduction> out;
@@ -119,6 +226,7 @@ std::vector<LegReduction> reduce(const Survey& survey) {
 Survey read_survey(std::string_view all) {
     Survey survey;
     Part part = Part::none;
+    std::vector<std::pair<int, std::vector<std::string>>> legs;
     for (const auto& [number, raw] : text::lines(all)) {
         auto line = text::strip_comment(raw);
         if (line.empty()) {
@@ -135,6 +243,10 @@ Survey read_survey(std::string_view all) {
                     part = Part::survey;
                 } else if (text::trim(name) == "legs") {
                     part = Part::legs;
+                } else if (text::trim(name) == "stations") {
+                    part = Part::stations;
+                } else if (text::trim(name) == "base") {
+                    part = Part::base;
                 } else {
                     throw InputError(std::format("unknown section {}", line));
                 }
@@ -146,14 +258,37 @@ Survey read_survey(std::string_view all) {
                 case Part::survey:
                     setting(survey, line);
                     break;
+                case Part::stations: {
+                    auto st = station_line(line);
+                    if (survey.station(st.name)) {
+                        throw InputError(std::format("station {} is read twice", st.name));
+                    }
+                    survey.stations.push_back(std::move(st));
+                    break;
+                }
+                case Part::base:
+                    survey.base.push_back(base_line(line));
+                    if (survey.base.size() > 1 &&
+                        survey.base.back().minutes <= survey.base[survey.base.size() - 2].minutes) {
+                        throw InputError("base readings must run forward in time");
+                    }
+                    break;
                 case Part::legs:
-                    survey.legs.push_back(leg(text::tokens(line), number));
+                    legs.emplace_back(number, text::tokens(line));
                     break;
             }
         } catch (const InputError& e) {
             if (e.line() > 0) {
                 throw;
             }
+            throw InputError(e.what(), number);
+        }
+    }
+    // Legs come last so that the stations and settings they lean on are all known.
+    for (const auto& [number, tokens] : legs) {
+        try {
+            survey.legs.push_back(leg(survey, tokens, number));
+        } catch (const InputError& e) {
             throw InputError(e.what(), number);
         }
     }

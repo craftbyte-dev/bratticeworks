@@ -1,11 +1,13 @@
 #include "bratticeworks/survey.hpp"
 
+#include <cmath>
 #include <string>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "bratticeworks/air.hpp"
 #include "bratticeworks/error.hpp"
 
 using Catch::Approx;
@@ -74,7 +76,18 @@ TEST_CASE("errors in a survey sheet name their line", "[survey]") {
         INFO(text);
         CHECK_THROWS_WITH(bw::read_survey(text), ContainsSubstring(message));
     };
-    fails("[legs]\nE1 S1 S2 drop=1\n", "line 2: leg E1 needs both drop= and quantity=");
+    fails("[legs]\nE1 S1 S2 drop=1\n", "line 2: leg E1 needs quantity=");
+    fails("[legs]\nE1 S1 S2 quantity=4\n",
+          "line 2: leg E1 has no drop= and no barometer reading at S1");
+    fails("[stations]\nS1 0 1e5\n[legs]\nE1 S1 S2 quantity=4\n", "no barometer reading at S2");
+    fails("[stations]\nS1 0\n", "a station is a name, an elevation, a pressure");
+    fails("[stations]\nS1 0 1e5 20 22\n", "the wet bulb 22 reads above the dry bulb 20");
+    fails("[stations]\nS1 0 1e5 20 18 9.42\n", "a time is HH:MM, not '9.42'");
+    fails("[stations]\nS1 0 1e5 20 18 25:00\n", "a time is HH:MM");
+    fails("[stations]\nS1 0 1e5 20 18 09:4\n", "a time is HH:MM");
+    fails("[stations]\nS1 0 1e5\nS1 5 1e5\n", "station S1 is read twice");
+    fails("[base]\n09:00\n", "a base reading is a time and a pressure");
+    fails("[base]\n09:00 98000\n08:00 98100\n", "line 3: base readings must run forward");
     fails("[legs]\nE1 S1\n", "needs an airway, a from station and a to station");
     fails("[legs]\nE1 S1 S2 drop=1 quantity=2 speed=3\n", "unknown leg field 'speed'");
     fails("[legs]\nE1 S1 S2 drop=1 quantity=x\n", "quantity 'x' is not a number");
@@ -86,4 +99,82 @@ TEST_CASE("errors in a survey sheet name their line", "[survey]") {
     fails("[stations\n", "a section header ends with ']'");
     fails("[readings]\n", "unknown section [readings]");
     fails("[survey]\nname = x\n", "the survey has no legs");
+}
+
+namespace {
+
+/// Down the downcast and along to the face, with the base barometer falling 60 Pa over the
+/// morning as a front comes in.
+const char* const barometer_survey = R"([survey]
+name = Beacon Hill barometer traverse
+density = 1.2
+[base]
+09:00  98210
+12:00  98150
+[stations]
+# name  elevation  Pa       dry   wet   time
+S0      150        98210    12.0  9.0   09:00
+S1     -398       104640    18.5  15.0  10:30
+S2     -402       104550    21.0  18.5  11:30
+S3     -405       104600
+[legs]
+SH  S0  S1  quantity=95
+E1  S1  S2  quantity=42.5 l=450 section="rect 5x4"
+E2  S2  S3  quantity=40 drop=55
+)";
+
+}  // namespace
+
+TEST_CASE("barometer readings are corrected for the weather", "[survey]") {
+    auto s = bw::read_survey(barometer_survey);
+    REQUIRE(s.stations.size() == 4);
+    REQUIRE(s.base.size() == 2);
+    CHECK(s.station("S1")->minutes == 630.0);
+    CHECK(s.station("nowhere") == nullptr);
+    // At 10:30 the base had fallen 30 Pa, so the reading is put back up by 30.
+    CHECK(s.corrected_pressure(*s.station("S1")) == Approx(104670.0));
+    CHECK(s.corrected_pressure(*s.station("S2")) == Approx(104550.0 + 50.0));
+    CHECK(s.corrected_pressure(*s.station("S0")) == Approx(98210.0));
+    // A station without a time cannot be corrected.
+    CHECK(s.corrected_pressure(*s.station("S3")) == 104600.0);
+}
+
+TEST_CASE("base readings beyond either end hold their value", "[survey]") {
+    bw::Survey s;
+    s.base = {{600, 98000}, {660, 97940}};
+    bw::Station early;
+    early.pressure = 100000;
+    early.minutes = 540;
+    CHECK(s.corrected_pressure(early) == 100000.0);
+    bw::Station late = early;
+    late.minutes = 720;
+    CHECK(s.corrected_pressure(late) == Approx(100060.0));
+}
+
+TEST_CASE("station densities come from the hygrometer", "[survey]") {
+    auto s = bw::read_survey(barometer_survey);
+    const auto& s1 = *s.station("S1");
+    CHECK(s.density_at(s1) == Approx(bw::air::from_psychrometer(104640, 18.5, 15.0).density));
+    CHECK(s.density_at(*s.station("S3")) == 1.2);
+    bw::Station dry_only;
+    dry_only.pressure = 100000;
+    dry_only.dry = 20;
+    CHECK(s.density_at(dry_only) == Approx(bw::air::dry_density(100000, 20)));
+}
+
+TEST_CASE("a barometer leg adds the weight of the air between the stations", "[survey]") {
+    auto s = bw::read_survey(barometer_survey);
+    const auto& s0 = *s.station("S0");
+    const auto& s1 = *s.station("S1");
+    double mean = 0.5 * (s.density_at(s0) + s.density_at(s1));
+    double expected = 98210.0 - 104670.0 + mean * 9.81 * 548.0;
+    CHECK(s.legs[0].frictional_drop == Approx(expected));
+    // The shaft takes a small but real share of the fan pressure.
+    CHECK(s.legs[0].frictional_drop > 0);
+    CHECK(s.legs[0].frictional_drop < 200);
+    CHECK(s.density_of(s.legs[0]) == Approx(mean));
+    // A gauge reading in the same sheet is taken as it stands.
+    CHECK(s.legs[2].frictional_drop == 55.0);
+    auto r = bw::reduce(s);
+    CHECK(r[1].resistance == Approx(std::abs(s.legs[1].frictional_drop) / (42.5 * 42.5)));
 }
