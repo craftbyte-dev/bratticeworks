@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "bratticeworks/airway.hpp"
+#include "bratticeworks/traverse.hpp"
 
 /// Ventilation surveys: the pressure drops and quantities measured underground, reduced to the
 /// resistances and friction factors a network model is built from.
@@ -46,7 +47,9 @@ struct BaseReading {
 struct Survey {
     std::string name;
     std::string date;
-    double density = 1.2;  ///< taken for any leg that gives no density of its own
+    double density = 1.2;              ///< taken for any leg that gives no density of its own
+    traverse::Calibration anemometer;  ///< applied to every velocity= reading
+    double observer = 0.4;  ///< body area, m^2, a moving traverse is corrected for; 0 for none
     std::vector<Station> stations;
     std::vector<BaseReading> base;
 
@@ -83,14 +86,19 @@ struct LegReduction {
 /// for a leg that carried no air, which no resistance can be found from.
 std::vector<LegReduction> reduce(const Survey& survey);
 
-/// Reads a survey sheet. `[survey]` holds `name`, `date` and `density`. `[stations]` lists the
-/// barometer stations as name, elevation, pressure in Pa and optionally dry bulb, wet bulb and
+/// Reads a survey sheet. `[survey]` holds `name`, `date`, `density`, `anemometer = OFFSET SLOPE`
+/// from the instrument's certificate and `observer = AREA` for moving traverses. `[stations]` lists
+/// the barometer stations as name, elevation, pressure in Pa and optionally dry bulb, wet bulb and
 /// the time as HH:MM. `[base]` lists the base barometer as time and pressure. `[legs]` lists one
 /// leg a line as the airway, the station it starts at and the station it ends at, then:
 ///
 ///     drop=125         the frictional pressure drop the gauge read, Pa; without it the drop is
 ///                      reduced from the barometer readings at the two stations
-///     quantity=42.5    the quantity, m^3/s
+///     quantity=42.5    the quantity, m^3/s, or instead
+///     velocity=2.1     the anemometer's mean reading over a moving traverse, m/s, which is
+///                      calibrated, corrected for the observer and multiplied by the area
+///     smoke=30/45      a smoke cloud timed over 30 m in 45 s
+///     pitot=2.6        a pitot-static tube's velocity pressure, Pa
 ///     l=450            the length of the leg, m
 ///     section="..."    its cross section
 ///     density=1.16     the density of the air in the leg

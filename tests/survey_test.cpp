@@ -76,7 +76,8 @@ TEST_CASE("errors in a survey sheet name their line", "[survey]") {
         INFO(text);
         CHECK_THROWS_WITH(bw::read_survey(text), ContainsSubstring(message));
     };
-    fails("[legs]\nE1 S1 S2 drop=1\n", "line 2: leg E1 needs quantity=");
+    fails("[legs]\nE1 S1 S2 drop=1\n",
+          "line 2: leg E1 needs quantity=, velocity=, smoke= or pitot=");
     fails("[legs]\nE1 S1 S2 quantity=4\n",
           "line 2: leg E1 has no drop= and no barometer reading at S1");
     fails("[stations]\nS1 0 1e5\n[legs]\nE1 S1 S2 quantity=4\n", "no barometer reading at S2");
@@ -93,8 +94,8 @@ TEST_CASE("errors in a survey sheet name their line", "[survey]") {
     fails("[legs]\nE1 S1 S2 drop=1 quantity=x\n", "quantity 'x' is not a number");
     fails("[legs]\nE1 S1 S2 drop=1 quantity=2 l=0\n", "length must be positive");
     fails("[legs]\nE1 S1 S2 drop=1 quantity=2 stray\n", "expected key=value");
-    fails("[survey]\nobserver = J\n", "unknown survey setting 'observer'");
-    fails("[survey]\nobserver\n", "expected key = value");
+    fails("[survey]\nsurveyor = J\n", "unknown survey setting 'surveyor'");
+    fails("[survey]\nsurveyor\n", "expected key = value");
     fails("name = x\n", "line 1: everything in a survey belongs to a section");
     fails("[stations\n", "a section header ends with ']'");
     fails("[readings]\n", "unknown section [readings]");
@@ -177,4 +178,36 @@ TEST_CASE("a barometer leg adds the weight of the air between the stations", "[s
     CHECK(s.legs[2].frictional_drop == 55.0);
     auto r = bw::reduce(s);
     CHECK(r[1].resistance == Approx(std::abs(s.legs[1].frictional_drop) / (42.5 * 42.5)));
+}
+
+TEST_CASE("quantities come from traverses, smoke and pitot tubes", "[survey]") {
+    auto s = bw::read_survey(R"([survey]
+anemometer = 0.05 1.02
+observer = 0.4
+[legs]
+A S1 S2 drop=40 velocity=2.0 section="rect 5x4"
+B S2 S3 drop=10 smoke=30/45 section="rect 4x3"
+C S3 S4 drop=12 pitot=15 section="circle 4"
+)");
+    REQUIRE(s.legs.size() == 3);
+    CHECK(s.anemometer.slope == 1.02);
+    // Calibrated to 2.09 m/s, then 2 percent off for the observer, over 20 m^2.
+    CHECK(s.legs[0].quantity == Approx(2.09 * 19.6 / 20.0 * 20.0));
+    CHECK(s.legs[1].quantity == Approx(0.8 * 30.0 / 45.0 * 12.0));
+    CHECK(s.legs[2].quantity == Approx(5.0 * std::acos(-1.0) * 4.0));
+}
+
+TEST_CASE("traverse readings need what turns them into a quantity", "[survey]") {
+    auto fails = [](const std::string& text, const std::string& message) {
+        INFO(text);
+        CHECK_THROWS_WITH(bw::read_survey(text), ContainsSubstring(message));
+    };
+    fails("[legs]\nA S1 S2 drop=1 velocity=2\n", "needs a section to turn its velocity reading");
+    fails("[legs]\nA S1 S2 drop=1 velocity=2 quantity=3 section=\"rect 2x2\"\n",
+          "gives both quantity= and velocity=");
+    fails("[legs]\nA S1 S2 drop=1 smoke=30 section=\"rect 2x2\"\n", "metres/seconds");
+    fails("[legs]\nA S1 S2 drop=1 smoke=30/0 section=\"rect 2x2\"\n", "positive distance");
+    fails("[survey]\nanemometer = 0.05\n", "an offset and a slope");
+    fails("[survey]\nanemometer = 0.05 0\n", "slope must be positive");
+    fails("[survey]\nobserver = -1\n", "negative space");
 }

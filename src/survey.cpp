@@ -55,6 +55,17 @@ void setting(Survey& survey, std::string_view line) {
         survey.date = std::string(value);
     } else if (key == "density") {
         survey.density = positive(value, "density");
+    } else if (key == "anemometer") {
+        auto f = text::fields(value);
+        if (f.size() != 2) {
+            throw InputError("an anemometer calibration is an offset and a slope");
+        }
+        survey.anemometer = {number(f[0], "offset"), positive(f[1], "slope")};
+    } else if (key == "observer") {
+        survey.observer = number(value, "observer area");
+        if (survey.observer < 0) {
+            throw InputError("an observer cannot take up negative space");
+        }
     } else {
         throw InputError(std::format("unknown survey setting '{}'", key));
     }
@@ -106,6 +117,8 @@ SurveyLeg leg(const Survey& survey, const std::vector<std::string>& t, int line)
     l.line = line;
     bool drop = false;
     bool quantity = false;
+    std::optional<double> velocity;
+    std::string measured;
     for (std::size_t i = 3; i < t.size(); ++i) {
         auto eq = t[i].find('=');
         if (eq == std::string::npos) {
@@ -119,6 +132,20 @@ SurveyLeg leg(const Survey& survey, const std::vector<std::string>& t, int line)
         } else if (key == "quantity") {
             l.quantity = number(value, "quantity");
             quantity = true;
+        } else if (key == "velocity") {
+            velocity = number(value, "velocity");
+            measured = key;
+        } else if (key == "smoke") {
+            auto slash = value.find('/');
+            if (slash == std::string_view::npos) {
+                throw InputError(std::format("a smoke timing is metres/seconds, not '{}'", value));
+            }
+            velocity = traverse::smoke(number(value.substr(0, slash), "distance"),
+                                       number(value.substr(slash + 1), "time"));
+            measured = key;
+        } else if (key == "pitot") {
+            velocity = number(value, "velocity pressure");
+            measured = key;
         } else if (key == "l") {
             l.length = positive(value, "length");
         } else if (key == "section") {
@@ -129,8 +156,30 @@ SurveyLeg leg(const Survey& survey, const std::vector<std::string>& t, int line)
             throw InputError(std::format("unknown leg field '{}'", key));
         }
     }
+    if (velocity) {
+        if (quantity) {
+            throw InputError(
+                std::format("leg {} gives both quantity= and {}=", l.airway, measured));
+        }
+        if (!l.section) {
+            throw InputError(
+                std::format("leg {} needs a section to turn its {} reading into a "
+                            "quantity",
+                            l.airway, measured));
+        }
+        double v = *velocity;
+        if (measured == "velocity") {
+            v = traverse::observer_corrected(traverse::calibrated(v, survey.anemometer),
+                                             l.section->area, survey.observer);
+        } else if (measured == "pitot") {
+            v = traverse::pitot(v, l.density.value_or(survey.density));
+        }
+        l.quantity = v * l.section->area;
+        quantity = true;
+    }
     if (!quantity) {
-        throw InputError(std::format("leg {} needs quantity=", l.airway));
+        throw InputError(
+            std::format("leg {} needs quantity=, velocity=, smoke= or pitot=", l.airway));
     }
     if (!drop) {
         const Station* a = survey.station(l.from);

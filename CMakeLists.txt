@@ -37,6 +37,7 @@ add_library(bratticeworks_core
   src/survey.cpp
   src/table.cpp
   src/text.cpp
+  src/traverse.cpp
   src/units.cpp)
 add_library(bratticeworks::core ALIAS bratticeworks_core)
 configure_file(cmake/templates/version.hpp.in
