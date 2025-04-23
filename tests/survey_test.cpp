@@ -211,3 +211,26 @@ TEST_CASE("traverse readings need what turns them into a quantity", "[survey]") 
     fails("[survey]\nanemometer = 0.05 0\n", "slope must be positive");
     fails("[survey]\nobserver = -1\n", "negative space");
 }
+
+TEST_CASE("quantities balance at the stations legs share", "[survey]") {
+    auto s = bw::read_survey(R"([legs]
+IN  A  B  drop=10 quantity=50
+L   B  C  drop=10 quantity=30
+R   B  C  drop=10 quantity=21
+BACK D  C  drop=5 quantity=-49
+)");
+    auto b = bw::balance(s);
+    // A, where the survey starts, and D, where air only leaves, say nothing.
+    REQUIRE(b.size() == 2);
+    CHECK(b[0].station == "B");
+    CHECK(b[0].in == 50.0);
+    CHECK(b[0].out == 51.0);
+    CHECK(b[0].error() == Approx(-1.0));
+    CHECK(b[0].relative() == Approx(-2.0 / 101.0));
+    // The negative leg leaves C towards D.
+    CHECK(b[1].station == "C");
+    CHECK(b[1].in == 51.0);
+    CHECK(b[1].out == 49.0);
+    bw::StationBalance still{"X", 0, 0};
+    CHECK(still.relative() == 0.0);
+}

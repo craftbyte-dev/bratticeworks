@@ -204,3 +204,45 @@ TEST_CASE("fan refuses what it cannot use", "[cli]") {
     auto bad = run({"fan", "-"}, "degree = 2\n40 x\n");
     CHECK(bad.err == "bratticeworks fan: line 2: pressure 'x' is not a number\n");
 }
+
+namespace {
+
+const char* const survey_sheet = R"([survey]
+name = East side
+date = 2025-04-12
+[legs]
+E1 S1 S2 drop=25 quantity=42.5 l=450 section="rect 5x4"
+E2 S2 S3 drop=60 quantity=24
+E3 S2 S3 drop=60 quantity=18.0
+)";
+
+}  // namespace
+
+TEST_CASE("survey reduces the legs and checks the balance", "[cli]") {
+    auto r = run({"survey", "-"}, survey_sheet);
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("East side, 2025-04-12\n\n"));
+    CHECK_THAT(r.out, ContainsSubstring("  E1      S1    S2  42.50  25.0  1.200  0.01384  0.01384  "
+                                        "0.0137  2.12"));
+    CHECK_THAT(r.out, ContainsSubstring("\nbalance at stations\n"));
+    CHECK_THAT(r.out, ContainsSubstring("  S2       42.50  42.00   0.50  1.2"));
+}
+
+TEST_CASE("survey flags a station out of balance", "[cli]") {
+    std::string text = survey_sheet;
+    text.replace(text.find("quantity=18.0"), 13, "quantity=12.0");
+    text += "E4 S3 S4 drop=20 quantity=36\n";
+    auto r = run({"survey", "-"}, text);
+    CHECK(r.status == 3);
+    CHECK_THAT(r.out, ContainsSubstring("check the quantities"));
+    CHECK(run({"survey", "--tolerance", "20", "-"}, text).status == 0);
+    CHECK(run({"survey", "--tolerance", "0", "-"}, text).status == 2);
+}
+
+TEST_CASE("survey writes airway lines for a network file", "[cli]") {
+    auto r = run({"survey", "--airways", "-"}, survey_sheet);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("E1 S1 S2 r=0.013841 section=\"area 20.000 per 18.000\"\n"));
+    CHECK_THAT(r.out, ContainsSubstring("E2 S2 S3 r=0.104167\n"));
+}

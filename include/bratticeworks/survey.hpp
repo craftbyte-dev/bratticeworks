@@ -86,6 +86,22 @@ struct LegReduction {
 /// for a leg that carried no air, which no resistance can be found from.
 std::vector<LegReduction> reduce(const Survey& survey);
 
+/// How well the measured quantities balance where legs meet: what came in less what went out.
+/// A balance within a few percent of the air passing is a good survey.
+struct StationBalance {
+    std::string station;
+    double in = 0;   ///< m^3/s arriving
+    double out = 0;  ///< m^3/s leaving
+    double error() const { return in - out; }
+    /// The error as a share of the air passing the station.
+    double relative() const { return in + out > 0 ? 2.0 * error() / (in + out) : 0.0; }
+};
+
+/// The balance at every station where air was measured both arriving and leaving, in the order
+/// the stations are first named. A leg's quantity counts at its from station as leaving and at its
+/// to station as arriving, or the other way round when it is negative.
+std::vector<StationBalance> balance(const Survey& survey);
+
 /// Reads a survey sheet. `[survey]` holds `name`, `date`, `density`, `anemometer = OFFSET SLOPE`
 /// from the instrument's certificate and `observer = AREA` for moving traverses. `[stations]` lists
 /// the barometer stations as name, elevation, pressure in Pa and optionally dry bulb, wet bulb and

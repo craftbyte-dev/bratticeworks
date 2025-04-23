@@ -246,6 +246,40 @@ double Survey::barometer_drop(const Station& from, const Station& to) const {
            mean * units::gravity * (from.elevation - to.elevation);
 }
 
+std::vector<StationBalance> balance(const Survey& survey) {
+    std::vector<StationBalance> all;
+    auto slot = [&](const std::string& name) -> std::size_t {
+        for (std::size_t i = 0; i < all.size(); ++i) {
+            if (all[i].station == name) {
+                return i;
+            }
+        }
+        all.push_back({name, 0, 0});
+        return all.size() - 1;
+    };
+    for (const auto& l : survey.legs) {
+        auto from = slot(l.from);
+        auto to = slot(l.to);
+        double q = std::abs(l.quantity);
+        if (l.quantity >= 0) {
+            all[from].out += q;
+            all[to].in += q;
+        } else {
+            all[from].in += q;
+            all[to].out += q;
+        }
+    }
+    // Where the survey begins or ends, or a leg was not measured, air is seen going only one way
+    // and the station says nothing about the survey's quality.
+    std::vector<StationBalance> out;
+    for (const auto& s : all) {
+        if (s.in > 0 && s.out > 0) {
+            out.push_back(s);
+        }
+    }
+    return out;
+}
+
 std::vector<LegReduction> reduce(const Survey& survey) {
     std::vector<LegReduction> out;
     for (std::size_t i = 0; i < survey.legs.size(); ++i) {
