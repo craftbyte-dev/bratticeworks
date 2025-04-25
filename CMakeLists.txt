@@ -24,6 +24,7 @@ add_library(bratticeworks_core
   src/check.cpp
   src/column.cpp
   src/fan.cpp
+  src/gas.cpp
   src/json.cpp
   src/lines.cpp
   src/meshes.cpp

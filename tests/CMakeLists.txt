@@ -16,6 +16,7 @@ add_executable(bratticeworks_tests
   check_test.cpp
   cli_test.cpp
   column_test.cpp
+  gas_test.cpp
   json_test.cpp
   meshes_test.cpp
   natural_test.cpp
