@@ -23,6 +23,7 @@ add_library(bratticeworks_core
   src/airway.cpp
   src/check.cpp
   src/column.cpp
+  src/duct.cpp
   src/fan.cpp
   src/gas.cpp
   src/json.cpp
