@@ -7,6 +7,7 @@
 
 #include "args.hpp"
 #include "bratticeworks/check.hpp"
+#include "bratticeworks/duct.hpp"
 #include "bratticeworks/error.hpp"
 #include "bratticeworks/gas.hpp"
 #include "bratticeworks/json.hpp"
@@ -418,6 +419,44 @@ double required(Args& args, std::string_view name) {
     return *v;
 }
 
+int duct_command(Args& args, Streams& io) {
+    duct::Duct d;
+    d.length = required(args, "length");
+    d.diameter = required(args, "diameter");
+    d.friction_factor = args.number("k").value_or(d.friction_factor);
+    d.joint_spacing = args.number("joints").value_or(d.joint_spacing);
+    d.leakage = args.number("leakage").value_or(d.leakage);
+    d.density = args.number("density").value_or(d.density);
+    auto face = args.number("face");
+    auto fan_file = args.option("fan");
+    double every = args.number("every").value_or(50.0);
+    args.finish(0, 0);
+    if (face.has_value() == fan_file.has_value()) {
+        throw UsageError("give either --face or --fan");
+    }
+    if (!(every > 0)) {
+        throw UsageError("--every must be a positive number of metres");
+    }
+    auto duty = face ? duct::for_face(d, *face) : duct::with_fan(d, load_fan(*fan_file, io));
+    io.out << std::format(
+        "{:.0f} m of {:.2f} m duct: the fan passes {:.2f} m3/s at {:.0f} Pa and "
+        "{:.2f} m3/s reaches the face, {:.1f}% of it\n\n",
+        d.length, d.diameter, duty.fan_quantity, duty.fan_pressure, duty.face_quantity,
+        duty.efficiency() * 100.0);
+    Table t;
+    t.column("m from fan").column("m3/s").column("Pa");
+    double next = 0;
+    for (std::size_t i = 0; i < duty.stations.size(); ++i) {
+        const auto& s = duty.stations[i];
+        if (s.distance + 1e-9 >= next || i + 1 == duty.stations.size()) {
+            t.row({fixed(s.distance, 0), fixed(s.quantity, 2), fixed(s.pressure, 0)});
+            next = s.distance + every;
+        }
+    }
+    t.print(io.out);
+    return 0;
+}
+
 int methane_command(Args& args, Streams& io) {
     double emission = required(args, "emission");
     double limit = args.number("limit").value_or(1.0);
@@ -520,7 +559,7 @@ int solve_command(Args& args, Streams& io) {
     return 0;
 }
 
-constexpr std::array<Command, 7> commands{{
+constexpr std::array<Command, 8> commands{{
     {"check", "look over a solved network for trouble",
      "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] NETWORK",
      "Solves the network and reports airways too slow or too fast, airways that carry almost\n"
@@ -538,6 +577,21 @@ constexpr std::array<Command, 7> commands{{
      "  --per-kw M3/S   air for each kW of rated power; 0.06 by default\n"
      "  --weighted      count the largest engine in full, the next at 75% and the rest at 50%\n",
      diesel_command},
+    {"duct", "work out the duty of an auxiliary fan and its duct",
+     "bratticeworks duct --length M --diameter M (--face M3/S | --fan CURVE) [OPTIONS]",
+     "Follows the air from the fan down a forcing duct to a blind heading, joint by joint,\n"
+     "with what each joint leaks. Given the air the face needs it finds the fan's duty; given\n"
+     "a fan curve it finds what reaches the face.\n\n"
+     "  --length M        the duct's length from the fan to the outlet\n"
+     "  --diameter M      its diameter\n"
+     "  --face M3/S       the air the face needs\n"
+     "  --fan CURVE       a fan curve file to drive the duct with instead\n"
+     "  --k KG/M3         the duct's friction factor; 0.0037 by default\n"
+     "  --joints M        the distance between joints; 10 by default\n"
+     "  --leakage M3/S    what 100 m of duct leaks at 1000 Pa; none by default\n"
+     "  --density KG/M3   the density of the air; 1.2 by default\n"
+     "  --every M         the step of the table along the duct; 50 by default\n",
+     duct_command},
     {"fan", "fit a fan curve and find its duty",
      "bratticeworks fan [--resistance R] [--speed RATIO] [--density KG/M3] CURVE",
      "Fits the manufacturer's points of a fan curve, one a line as quantity, pressure and\n"

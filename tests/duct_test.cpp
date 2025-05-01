@@ -82,7 +82,10 @@ TEST_CASE("a duct that is not a whole number of joints long", "[duct]") {
     REQUIRE(duty.stations.size() == 22);
     CHECK(duty.stations[0].distance == 0.0);
     CHECK(duty.stations[1].distance == Approx(5.0));
-    CHECK(duty.fan_pressure == Approx(bw::duct::for_face(tight(205.0), 5.0).fan_pressure));
+    // The short piece still carries its share of friction.
+    double v = 5.0 / (std::numbers::pi * 0.81 / 4);
+    CHECK(duty.fan_pressure ==
+          Approx(bw::duct::resistance(tight(205.0)) * 25.0 + 0.6 * v * v).epsilon(1e-9));
 }
 
 TEST_CASE("an auxiliary fan settles where its curve meets the duct", "[duct]") {

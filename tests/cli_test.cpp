@@ -302,3 +302,27 @@ TEST_CASE("fumes prints the clearance", "[cli]") {
     CHECK(run({"fumes", "--volume", "1200", "--quantity", "4", "--start", "20", "--target", "25"})
               .status == 1);
 }
+
+TEST_CASE("duct finds the fan duty for the face", "[cli]") {
+    auto r = run({"duct", "--length", "500", "--diameter", "0.9", "--face", "5", "--leakage",
+                  "0.05", "--every", "100"});
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("500 m of 0.90 m duct: the fan passes "));
+    CHECK_THAT(r.out, ContainsSubstring("5.00 m3/s reaches the face"));
+    CHECK_THAT(r.out, ContainsSubstring("\n         100  5.10  450\n"));
+    CHECK_THAT(r.out, ContainsSubstring("\n         500  5.00   37\n"));
+}
+
+TEST_CASE("duct runs a fan curve down the duct", "[cli]") {
+    const char* curve = "degree = 2\n2 2920\n4 2680\n6 2280\n8 1720\n10 1000\n";
+    auto r = run({"duct", "--length", "500", "--diameter", "0.9", "--fan", "-"}, curve);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, ContainsSubstring("100.0% of it"));
+    CHECK(run({"duct", "--length", "500", "--diameter", "0.9"}).status == 2);
+    CHECK(run({"duct", "--length", "500", "--diameter", "0.9", "--face", "5", "--fan", "-"}, curve)
+              .status == 2);
+    CHECK(run({"duct", "--length", "500", "--diameter", "0.9", "--face", "5", "--every", "0"})
+              .status == 2);
+    CHECK(run({"duct", "--length", "500", "--diameter", "0", "--face", "5"}).status == 1);
+}
