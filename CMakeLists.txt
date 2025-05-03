@@ -55,7 +55,14 @@ bratticeworks_sanitize(bratticeworks_core)
 
 add_library(bratticeworks_cli
   src/cli/args.cpp
-  src/cli/cli.cpp)
+  src/cli/check_command.cpp
+  src/cli/cli.cpp
+  src/cli/common.cpp
+  src/cli/duct_command.cpp
+  src/cli/fan_command.cpp
+  src/cli/gas_commands.cpp
+  src/cli/solve_command.cpp
+  src/cli/survey_command.cpp)
 add_library(bratticeworks::cli ALIAS bratticeworks_cli)
 target_link_libraries(bratticeworks_cli PUBLIC bratticeworks::core)
 bratticeworks_warnings(bratticeworks_cli)
