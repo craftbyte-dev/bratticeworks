@@ -24,6 +24,7 @@ add_library(bratticeworks_core
   src/check.cpp
   src/column.cpp
   src/duct.cpp
+  src/economics.cpp
   src/fan.cpp
   src/gas.cpp
   src/json.cpp

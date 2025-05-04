@@ -12,6 +12,7 @@ include(Catch)
 add_executable(bratticeworks_tests
   air_test.cpp
   duct_test.cpp
+  economics_test.cpp
   fan_test.cpp
   airway_test.cpp
   check_test.cpp
