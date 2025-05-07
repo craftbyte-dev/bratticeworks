@@ -326,3 +326,21 @@ TEST_CASE("duct runs a fan curve down the duct", "[cli]") {
               .status == 2);
     CHECK(run({"duct", "--length", "500", "--diameter", "0", "--face", "5"}).status == 1);
 }
+
+TEST_CASE("size finds the cheapest airway", "[cli]") {
+    auto r = run({"size", "--quantity", "100"});
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("100.0 m3/s over 1000 m at k = 0.0120: the cheapest airway is "));
+    CHECK_THAT(r.out, ContainsSubstring("16.8 m2, 4.09 x 4.09 m\nair at 5.97 m/s, 417 Pa"));
+    CHECK_THAT(r.out, ContainsSubstring(" to ventilate\n\n"));
+    CHECK_THAT(r.out, ContainsSubstring("  16.8  4.09 x 4.09 m  5.97   417"));
+    CHECK_THAT(r.out, ContainsSubstring("cheapest\n"));
+    auto shaft = run({"size", "--quantity", "100", "--shaft", "--k", "shaft"});
+    CHECK_THAT(shaft.out, ContainsSubstring("m diameter"));
+    CHECK_THAT(shaft.out, ContainsSubstring("at k = 0.0350"));
+    CHECK(run({"size", "--quantity", "100", "--k", "silk"}).status == 2);
+    CHECK(run({"size", "--quantity", "100", "--years", "7.5"}).status == 2);
+    CHECK(run({"size"}).status == 2);
+    CHECK(run({"size", "--quantity", "100", "--efficiency", "150"}).status == 1);
+}

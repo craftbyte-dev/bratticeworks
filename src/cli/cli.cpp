@@ -13,7 +13,7 @@ namespace bw::cli {
 
 namespace {
 
-constexpr std::array<Command, 8> commands{{
+constexpr std::array<Command, 9> commands{{
     {"check", "look over a solved network for trouble",
      "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] NETWORK",
      "Solves the network and reports airways too slow or too fast, airways that carry almost\n"
@@ -78,6 +78,23 @@ constexpr std::array<Command, 8> commands{{
      "  --width M        the width of the roof the gas feeds into\n"
      "  --velocity M/S   the air velocity along it\n",
      methane_command},
+    {"size", "find the airway size of least yearly cost",
+     "bratticeworks size --quantity M3/S [OPTIONS]",
+     "Weighs the excavation of an airway, spread over its life with interest, against the\n"
+     "power the fans draw to push the air through it, and prints the area that costs least\n"
+     "each year with the cost of sizes either side of it.\n\n"
+     "  --quantity M3/S    the air the airway carries\n"
+     "  --length M         its length; 1000 by default, which does not change the answer\n"
+     "  --k K|LINING       its friction factor or lining; bolted by default\n"
+     "  --shaft            a circular shaft or raise rather than a rectangular drive\n"
+     "  --aspect RATIO     width over height of a drive; 1 by default\n"
+     "  --excavation COST  per m3 of rock taken out; 80 by default\n"
+     "  --interest PCT     a year; 8 by default\n"
+     "  --years N          the life of the airway; 15 by default\n"
+     "  --energy COST      per kWh; 0.12 by default\n"
+     "  --hours H          the fans run each year; 8760 by default\n"
+     "  --efficiency PCT   of the fans; 70 by default\n",
+     size_command},
     {"solve", "work out how the air divides through a network",
      "bratticeworks solve [--junctions] [--json | --csv] NETWORK",
      "Distributes the air through every airway by the Hardy Cross method and prints each\n"
