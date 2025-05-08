@@ -35,6 +35,7 @@ add_library(bratticeworks_core
   src/numeric.cpp
   src/regulator.cpp
   src/results.cpp
+  src/scenario.cpp
   src/shock.cpp
   src/solver.cpp
   src/survey.cpp
