@@ -63,6 +63,7 @@ add_library(bratticeworks_cli
   src/cli/duct_command.cpp
   src/cli/fan_command.cpp
   src/cli/gas_commands.cpp
+  src/cli/scenario_command.cpp
   src/cli/size_command.cpp
   src/cli/solve_command.cpp
   src/cli/survey_command.cpp)

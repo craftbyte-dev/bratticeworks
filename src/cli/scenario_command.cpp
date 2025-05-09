@@ -1,0 +1,130 @@
+#include <cmath>
+#include <format>
+#include <vector>
+
+#include "bratticeworks/check.hpp"
+#include "bratticeworks/error.hpp"
+#include "bratticeworks/lines.hpp"
+#include "bratticeworks/results.hpp"
+#include "bratticeworks/scenario.hpp"
+#include "bratticeworks/table.hpp"
+#include "bratticeworks/text.hpp"
+#include "commands.hpp"
+
+namespace bw::cli {
+
+namespace {
+
+std::vector<scenario::Change> changes_from(Args& args) {
+    std::vector<scenario::Change> out;
+    while (auto c = args.option("change")) {
+        out.push_back(scenario::parse(*c));
+    }
+    if (auto file = args.option("changes")) {
+        for (const auto& [number, raw] : text::lines(text::read_file(*file))) {
+            auto line = text::strip_comment(raw);
+            if (line.empty()) {
+                continue;
+            }
+            try {
+                out.push_back(scenario::parse(line));
+            } catch (const InputError& e) {
+                throw InputError(std::format("{}: {}", *file, e.what()), number);
+            }
+        }
+    }
+    return out;
+}
+
+void print_fans(const Network& before, const Solution& s0, const Network& after, const Solution& s1,
+                std::ostream& out) {
+    auto d0 = fan_duties(before, s0);
+    if (d0.empty()) {
+        return;
+    }
+    auto d1 = fan_duties(after, s1);
+    out << "\nfans\n";
+    Table t;
+    t.column("fan", Table::Align::left)
+        .column("m3/s before")
+        .column("after")
+        .column("Pa before")
+        .column("after")
+        .column("", Table::Align::left);
+    for (const auto& d : d0) {
+        const FanDuty* now = nullptr;
+        for (const auto& e : d1) {
+            if (e.fan == d.fan) {
+                now = &e;
+            }
+        }
+        t.row({before.fan(d.fan).name, fixed(d.quantity, 2), now ? fixed(now->quantity, 2) : "-",
+               fixed(d.pressure, 0), now ? fixed(now->pressure, 0) : "-",
+               now ? (now->stalled ? "stalled" : "") : "stopped"});
+    }
+    t.print(out);
+}
+
+}  // namespace
+
+int scenario_command(Args& args, Streams& io) {
+    bool all = args.flag("all");
+    double threshold = args.number("threshold").value_or(5.0);
+    auto changes = changes_from(args);
+    auto files = args.finish(1, 1);
+    if (changes.empty()) {
+        throw UsageError("give at least one --change or a --changes file");
+    }
+    if (!(threshold >= 0)) {
+        throw UsageError("--threshold cannot be negative");
+    }
+    auto network = load_network(files[0], io);
+    auto base = solved(network);
+    auto frozen = scenario::freeze(network, base);
+    auto changed = scenario::apply(frozen, changes);
+    auto after = solved(changed);
+
+    io.out << std::format("{} after {}, with the regulators left as set\n\n",
+                          network.name.empty() ? "The network" : network.name,
+                          count(changes.size(), "change"));
+    Table t;
+    t.column("airway", Table::Align::left)
+        .column("before")
+        .column("after")
+        .column("change")
+        .column("%")
+        .column("", Table::Align::left);
+    std::size_t hidden = 0;
+    for (const auto& d : scenario::compare(base, after)) {
+        auto rel = d.relative();
+        bool moved = d.reversed() || !rel || std::abs(*rel) * 100.0 >= threshold;
+        if (!all && !moved) {
+            ++hidden;
+            continue;
+        }
+        std::optional<double> pct;
+        if (rel) {
+            pct = *rel * 100.0;
+        }
+        t.row({id_of(network, d.branch), fixed(d.before, 2), fixed(d.after, 2),
+               fixed(d.change(), 2), fixed_or_dash(pct, 1), d.reversed() ? "reversed" : ""});
+    }
+    t.print(io.out);
+    if (hidden > 0) {
+        io.out << std::format("  and {} that changed by less than {}%\n", count(hidden, "airway"),
+                              fixed(threshold, 0));
+    }
+    print_fans(network, base, changed, after, io.out);
+    auto findings = check(changed, after);
+    bool serious = false;
+    if (!findings.empty()) {
+        io.out << "\nafterwards\n";
+        for (const auto& f : findings) {
+            io.out << std::format("  {}: {} {}\n", level_name(f.level), f.subject, f.message);
+            serious = serious || f.level == Finding::Level::problem;
+        }
+    }
+    return serious ? 3 : 0;
+}
+
+}  // namespace bw::cli

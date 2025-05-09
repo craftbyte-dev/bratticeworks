@@ -13,7 +13,7 @@ namespace bw::cli {
 
 namespace {
 
-constexpr std::array<Command, 9> commands{{
+constexpr std::array<Command, 10> commands{{
     {"check", "look over a solved network for trouble",
      "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] NETWORK",
      "Solves the network and reports airways too slow or too fast, airways that carry almost\n"
@@ -78,6 +78,23 @@ constexpr std::array<Command, 9> commands{{
      "  --width M        the width of the roof the gas feeds into\n"
      "  --velocity M/S   the air velocity along it\n",
      methane_command},
+    {"scenario", "see where the air goes when something changes",
+     "bratticeworks scenario [--change CHANGE]... [--changes FILE] [--all] NETWORK",
+     "Solves the network, leaves every regulator at the opening it was set to, makes the\n"
+     "changes and solves again. Prints the airways whose air moved, the fans before and after\n"
+     "and anything the check finds in the new state, and exits with 3 when that is a problem.\n"
+     "A change is one of:\n\n"
+     "  stop FAN               the fan stops; its airway keeps its own resistance\n"
+     "  speed FAN RATIO        the fan runs at a fraction of its speed\n"
+     "  resistance AIRWAY R    the airway takes a new resistance\n"
+     "  scale AIRWAY FACTOR    the airway's resistance is multiplied\n"
+     "  close AIRWAY [R]       a stopping is built across it, 500 Ns2/m8 unless given\n"
+     "  unfix AIRWAY           its regulator is taken out\n\n"
+     "  --change CHANGE       a change; may be given more than once\n"
+     "  --changes FILE        a file of changes, one a line\n"
+     "  --threshold PCT       the smallest change worth printing; 5 by default\n"
+     "  --all                 print every airway\n",
+     scenario_command},
     {"size", "find the airway size of least yearly cost",
      "bratticeworks size --quantity M3/S [OPTIONS]",
      "Weighs the excavation of an airway, spread over its life with interest, against the\n"

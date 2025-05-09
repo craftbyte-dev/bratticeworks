@@ -344,3 +344,40 @@ TEST_CASE("size finds the cheapest airway", "[cli]") {
     CHECK(run({"size"}).status == 2);
     CHECK(run({"size", "--quantity", "100", "--efficiency", "150"}).status == 1);
 }
+
+TEST_CASE("scenario shows where the air goes when a regulator is knocked out", "[cli]") {
+    auto r = run({"scenario", "--change", "resistance east 0.12", "-"}, two_districts);
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("Holme Moss after 1 change, with the regulators left as set\n"));
+    CHECK_THAT(r.out, ContainsSubstring("  east     60.00"));
+    CHECK_THAT(r.out, ContainsSubstring("\nfans\n"));
+    CHECK_THAT(r.out, ContainsSubstring("that changed by less than 5%"));
+    auto all = run({"scenario", "--all", "--change", "resistance east 0.12", "-"}, two_districts);
+    CHECK_THAT(all.out, ContainsSubstring("  down "));
+    CHECK_THAT(all.out, !ContainsSubstring("changed by less than"));
+}
+
+TEST_CASE("scenario reports a stopped fan as a problem", "[cli]") {
+    auto r =
+        run({"scenario", "--change", "stop main", "--change", "scale west 2", "-"}, two_districts);
+    INFO(r.out);
+    CHECK(r.status == 0);
+    CHECK_THAT(r.out, ContainsSubstring("after 2 changes"));
+    CHECK_THAT(r.out, ContainsSubstring("stopped"));
+    CHECK_THAT(r.out, ContainsSubstring("\nafterwards\n"));
+    CHECK_THAT(r.out, ContainsSubstring("carries almost no air"));
+}
+
+TEST_CASE("scenario needs changes it can make", "[cli]") {
+    CHECK(run({"scenario", "-"}, two_districts).status == 2);
+    auto bad = run({"scenario", "--change", "blast east", "-"}, two_districts);
+    CHECK(bad.status == 1);
+    CHECK_THAT(bad.err, ContainsSubstring("unknown change 'blast'"));
+    auto missing = run({"scenario", "--change", "stop booster", "-"}, two_districts);
+    CHECK(missing.status == 1);
+    auto file = run({"scenario", "--changes", "no/such/changes.txt", "-"}, two_districts);
+    CHECK(file.status == 1);
+    CHECK(run({"scenario", "--threshold", "-1", "--change", "stop main", "-"}, two_districts)
+              .status == 2);
+}
