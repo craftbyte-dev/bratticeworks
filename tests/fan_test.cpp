@@ -95,3 +95,31 @@ TEST_CASE("unusable fan curves are refused", "[fan]") {
     std::vector<FanPoint> ok{{50, 1500, {}}, {100, 1200, {}}, {150, 700, {}}};
     CHECK_THROWS_AS(FanCurve::fit(ok, 2, 0.0), bw::InputError);
 }
+
+TEST_CASE("fans in series add their pressures", "[fan]") {
+    auto a = FanCurve::fit(main_fan_points());
+    auto both = bw::series(a, a);
+    CHECK(both.pressure(150) == Approx(2 * a.pressure(150)).epsilon(1e-6));
+    CHECK(both.power(150) == Approx(2 * *a.power(150)).epsilon(1e-6));
+    CHECK(both.min_quantity() == Approx(40.0));
+    CHECK(both.max_quantity() == Approx(240.0));
+    // Against the same mine two fans in series give more air than one, but not twice as much.
+    double one = *a.operating_point(0.05);
+    double two = *both.operating_point(0.05);
+    CHECK(two > one);
+    CHECK(two < 2 * one);
+    std::vector<FanPoint> small{{1, 500, {}}, {5, 400, {}}, {10, 200, {}}};
+    CHECK_THROWS_AS(bw::series(a, FanCurve::fit(small, 2)), bw::InputError);
+}
+
+TEST_CASE("fans in parallel add their quantities", "[fan]") {
+    auto a = FanCurve::fit(main_fan_points());
+    auto pair = bw::parallel(a, a);
+    // At 2000 Pa one fan passes 200 m^3/s; two side by side pass 400.
+    double q = 400.0;
+    CHECK(pair.pressure(q) == Approx(2000.0).epsilon(1e-3));
+    // Against a light system two fans in parallel give more air than one.
+    CHECK(*pair.operating_point(0.01) > *a.operating_point(0.01));
+    std::vector<FanPoint> weak{{10, 300, {}}, {20, 250, {}}, {30, 150, {}}};
+    CHECK_THROWS_AS(bw::parallel(a, FanCurve::fit(weak, 2)), bw::InputError);
+}

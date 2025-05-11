@@ -158,7 +158,9 @@ std::optional<double> Difference::relative() const {
 }
 
 bool Difference::reversed() const {
-    return (before > 0 && after < 0) || (before < 0 && after > 0);
+    // Air that has all but stopped has no direction to have reversed.
+    constexpr double still = 1e-6;
+    return (before > still && after < -still) || (before < -still && after > still);
 }
 
 std::vector<Difference> compare(const Solution& before, const Solution& after) {

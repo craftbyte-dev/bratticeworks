@@ -75,6 +75,16 @@ class FanCurve {
     double rms_ = 0;
 };
 
+/// Two fans one after the other in the same airway: at each quantity their pressures add. The
+/// combined curve is fitted across the quantities both curves span. Throws bw::InputError when
+/// they share none.
+FanCurve series(const FanCurve& a, const FanCurve& b);
+
+/// Two fans side by side drawing from the same airway: at each pressure their quantities add.
+/// Each fan is taken on the stable side of its peak, and the combined curve is fitted across
+/// the pressures both reach there.
+FanCurve parallel(const FanCurve& a, const FanCurve& b);
+
 /// A fan installed in the network.
 struct Fan {
     std::string name;

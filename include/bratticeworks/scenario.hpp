@@ -52,7 +52,7 @@ struct Difference {
     double change() const { return after - before; }
     /// The change as a share of the air before, or nothing when there was none before.
     std::optional<double> relative() const;
-    /// Whether the air now runs the other way.
+    /// Whether the air now runs the other way, both before and after moving at all.
     bool reversed() const;
 };
 

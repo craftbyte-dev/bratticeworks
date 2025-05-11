@@ -138,4 +138,55 @@ FanCurve FanCurve::scaled(double speed_ratio, double density) const {
     return out;
 }
 
+namespace {
+
+constexpr int combined_points = 12;
+
+/// The quantity at which a curve gives a pressure on the stable side of its peak.
+std::optional<double> quantity_at(const FanCurve& c, double p) {
+    return numeric::bisect([&](double q) { return c.pressure(q) - p; }, c.stall_quantity(),
+                           c.max_quantity());
+}
+
+}  // namespace
+
+FanCurve series(const FanCurve& a, const FanCurve& b) {
+    double lo = std::max(a.min_quantity(), b.min_quantity());
+    double hi = std::min(a.max_quantity(), b.max_quantity());
+    if (!(hi > lo)) {
+        throw InputError("fans in series must share some range of quantity");
+    }
+    std::vector<FanPoint> pts;
+    bool power = a.power(lo) && b.power(lo);
+    for (int i = 0; i < combined_points; ++i) {
+        double q = lo + (hi - lo) * i / (combined_points - 1);
+        FanPoint p{q, a.pressure(q) + b.pressure(q), std::nullopt};
+        if (power) {
+            p.power = *a.power(q) + *b.power(q);
+        }
+        pts.push_back(p);
+    }
+    return FanCurve::fit(std::move(pts), 3, a.density());
+}
+
+FanCurve parallel(const FanCurve& a, const FanCurve& b) {
+    // Between the higher of the two curves' lowest pressures and the lower of their peaks.
+    double lo = std::max(a.pressure(a.max_quantity()), b.pressure(b.max_quantity()));
+    double hi = std::min(a.pressure(a.stall_quantity()), b.pressure(b.stall_quantity()));
+    if (!(hi > lo)) {
+        throw InputError("fans in parallel must share some range of pressure");
+    }
+    std::vector<FanPoint> pts;
+    for (int i = 0; i < combined_points; ++i) {
+        // Stop just short of the peak, where the stable side begins.
+        double p = lo + (hi - lo) * 0.98 * i / (combined_points - 1);
+        auto qa = quantity_at(a, p);
+        auto qb = quantity_at(b, p);
+        if (qa && qb) {
+            pts.push_back({*qa + *qb, p, std::nullopt});
+        }
+    }
+    return FanCurve::fit(std::move(pts), 3, a.density());
+}
+
 }  // namespace bw

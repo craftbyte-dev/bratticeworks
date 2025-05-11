@@ -381,3 +381,11 @@ TEST_CASE("scenario needs changes it can make", "[cli]") {
     CHECK(run({"scenario", "--threshold", "-1", "--change", "stop main", "-"}, two_districts)
               .status == 2);
 }
+
+TEST_CASE("fan combines two curves", "[cli]") {
+    auto r = run({"fan", "--parallel", "-", "--resistance", "0.01", "-"}, fan_curve);
+    INFO(r.out + r.err);
+    // Standard input can only be read once, so the second curve must come from a file.
+    CHECK(r.status == 1);
+    CHECK(run({"fan", "--series", "a", "--parallel", "b", "-"}, fan_curve).status == 2);
+}

@@ -117,6 +117,8 @@ TEST_CASE("differences note reversals and air from nothing", "[scenario]") {
     CHECK(flip.reversed());
     CHECK(flip.change() == -3.0);
     CHECK(flip.relative() == Approx(-1.5));
+    scenario::Difference stilled{0, 155.8, -1e-9};
+    CHECK_FALSE(stilled.reversed());
     scenario::Difference fresh{0, 0.0, 4.0};
     CHECK_FALSE(fresh.relative().has_value());
     CHECK_FALSE(fresh.reversed());

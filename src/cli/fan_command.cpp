@@ -9,7 +9,12 @@ int fan_command(Args& args, Streams& io) {
     auto resistance = args.number("resistance");
     auto speed = args.number("speed");
     auto density = args.number("density");
+    auto in_series = args.option("series");
+    auto in_parallel = args.option("parallel");
     auto files = args.finish(1, 1);
+    if (in_series && in_parallel) {
+        throw UsageError("--series and --parallel cannot be given together");
+    }
     if (resistance && !(*resistance >= 0)) {
         throw UsageError("--resistance cannot be negative");
     }
@@ -17,6 +22,11 @@ int fan_command(Args& args, Streams& io) {
         throw UsageError("--speed and --density must be positive");
     }
     auto curve = load_fan(files[0], io);
+    if (in_series || in_parallel) {
+        auto other = load_fan(in_series ? *in_series : *in_parallel, io);
+        curve = in_series ? series(curve, other) : parallel(curve, other);
+        io.out << (in_series ? "two fans in series, " : "two fans in parallel, ");
+    }
     if (speed || density) {
         curve = curve.scaled(speed.value_or(1.0), density.value_or(curve.density()));
     }
