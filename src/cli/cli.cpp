@@ -13,7 +13,7 @@ namespace bw::cli {
 
 namespace {
 
-constexpr std::array<Command, 10> commands{{
+constexpr std::array<Command, 11> commands{{
     {"check", "look over a solved network for trouble",
      "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] NETWORK",
      "Solves the network and reports airways too slow or too fast, airways that carry almost\n"
@@ -98,6 +98,16 @@ constexpr std::array<Command, 10> commands{{
      "  --threshold PCT       the smallest change worth printing; 5 by default\n"
      "  --all                 print every airway\n",
      scenario_command},
+    {"schematic", "draw the network as a Graphviz graph",
+     "bratticeworks schematic [--unsolved] [--down] [--out FILE] NETWORK",
+     "Writes the network as a DOT graph for Graphviz to lay out: junctions as nodes with the\n"
+     "surface ones boxed, and airways as arrows the way the air goes, heavier the more they\n"
+     "carry. Fans are red and regulated airways blue; airways carrying nothing are dashed.\n"
+     "Render it with, for example, dot -Tsvg.\n\n"
+     "  --unsolved   draw the airways as they were entered, without solving\n"
+     "  --down       lay the graph out down the page rather than across it\n"
+     "  --out FILE   write the graph to a file instead of standard output\n",
+     schematic_command},
     {"size", "find the airway size of least yearly cost",
      "bratticeworks size --quantity M3/S [OPTIONS]",
      "Weighs the excavation of an airway, spread over its life with interest, against the\n"

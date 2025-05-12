@@ -36,6 +36,7 @@ add_library(bratticeworks_core
   src/regulator.cpp
   src/results.cpp
   src/scenario.cpp
+  src/schematic.cpp
   src/shock.cpp
   src/solver.cpp
   src/survey.cpp
@@ -64,6 +65,7 @@ add_library(bratticeworks_cli
   src/cli/fan_command.cpp
   src/cli/gas_commands.cpp
   src/cli/scenario_command.cpp
+  src/cli/schematic_command.cpp
   src/cli/size_command.cpp
   src/cli/solve_command.cpp
   src/cli/survey_command.cpp)

@@ -389,3 +389,16 @@ TEST_CASE("fan combines two curves", "[cli]") {
     CHECK(r.status == 1);
     CHECK(run({"fan", "--series", "a", "--parallel", "b", "-"}, fan_curve).status == 2);
 }
+
+TEST_CASE("schematic writes a DOT graph", "[cli]") {
+    auto r = run({"schematic", "-"}, two_districts);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("digraph \"Holme Moss\" {\n"));
+    CHECK_THAT(r.out, ContainsSubstring("penwidth"));
+    auto plain = run({"schematic", "--unsolved", "--down", "-"}, two_districts);
+    CHECK_THAT(plain.out, !ContainsSubstring("penwidth"));
+    CHECK_THAT(plain.out, !ContainsSubstring("rankdir"));
+    auto nowhere = run({"schematic", "--out", "no/such/dir/mine.dot", "-"}, two_districts);
+    CHECK(nowhere.status == 1);
+    CHECK_THAT(nowhere.err, ContainsSubstring("cannot write no/such/dir/mine.dot"));
+}

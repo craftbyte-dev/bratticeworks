@@ -24,6 +24,7 @@ int fan_command(Args& args, Streams& io);
 int fumes_command(Args& args, Streams& io);
 int methane_command(Args& args, Streams& io);
 int scenario_command(Args& args, Streams& io);
+int schematic_command(Args& args, Streams& io);
 int size_command(Args& args, Streams& io);
 int solve_command(Args& args, Streams& io);
 int survey_command(Args& args, Streams& io);
