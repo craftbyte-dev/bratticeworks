@@ -71,3 +71,8 @@ TEST_CASE("constants hold their customary values", "[units]") {
     double rho = 101325.0 / (units::dry_air_gas_constant * units::kelvin_offset);
     CHECK(rho == Approx(1.2923).epsilon(1e-4));
 }
+
+TEST_CASE("power converts between horsepower and kilowatts", "[units]") {
+    CHECK(units::kilowatts(1000.0) == Approx(745.7).epsilon(1e-4));
+    CHECK(units::horsepower(units::kilowatts(250.0)) == Approx(250.0));
+}

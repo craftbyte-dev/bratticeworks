@@ -10,12 +10,39 @@
 #include "bratticeworks/lines.hpp"
 #include "bratticeworks/shock.hpp"
 #include "bratticeworks/text.hpp"
+#include "bratticeworks/units.hpp"
 
 namespace bw {
 
 namespace {
 
 enum class Part { none, network, junctions, airways, fan };
+
+/// Turns the figures of a file into the metric units the library works in.
+struct Scale {
+    bool imperial = false;
+
+    double length(double v) const { return imperial ? units::metres(v) : v; }
+    double area(double v) const { return imperial ? units::square_metres(v) : v; }
+    double quantity(double v) const { return imperial ? units::cubic_metres_per_second(v) : v; }
+    double pressure(double v) const { return imperial ? units::pascals_from_inches(v) : v; }
+    double resistance(double v) const { return imperial ? units::resistance_si(v) : v; }
+    double friction(double v) const { return imperial ? units::friction_factor_si(v) : v; }
+    double density(double v) const { return imperial ? units::kilograms_per_cubic_metre(v) : v; }
+    double power(double v) const { return imperial ? units::kilowatts(v) : v; }
+    airway::Section section(const airway::Section& s) const {
+        return {area(s.area), length(s.perimeter)};
+    }
+};
+
+/// The units a value names, or an input error.
+units::System system_named(std::string_view value) {
+    auto sys = units::parse_system(value);
+    if (!sys) {
+        throw InputError(std::format("units are metric or imperial, not '{}'", value));
+    }
+    return *sys;
+}
 
 struct FanDraft {
     std::string name;
@@ -55,20 +82,23 @@ std::pair<std::string, std::string_view> key_value(std::string_view line) {
     return {text::lower(text::trim(line.substr(0, eq))), text::trim(line.substr(eq + 1))};
 }
 
-void network_setting(Network& n, std::string_view line) {
+void network_setting(Network& n, const Scale& scale, std::string_view line) {
     auto [key, value] = key_value(line);
-    if (key == "name") {
+    if (key == "units") {
+        // Already taken up before the rest of the file was read.
+        system_named(value);
+    } else if (key == "name") {
         n.name = std::string(value);
     } else if (key == "density") {
-        n.density = positive(value, "density");
+        n.density = scale.density(positive(value, "density"));
     } else if (key == "outside") {
-        n.outside_density = positive(value, "outside density");
+        n.outside_density = scale.density(positive(value, "outside density"));
     } else {
         throw InputError(std::format("unknown network setting '{}'", key));
     }
 }
 
-void junction_line(Network& n, std::string_view line) {
+void junction_line(Network& n, const Scale& scale, std::string_view line) {
     auto f = text::fields(line);
     if (f.size() < 2 || f.size() > 3) {
         throw InputError("a junction is a name, an elevation and optionally the word surface");
@@ -80,20 +110,25 @@ void junction_line(Network& n, std::string_view line) {
         }
         surface = true;
     }
-    n.add_junction({std::string(f[0]), number(f[1], "elevation"), surface});
+    n.add_junction({std::string(f[0]), scale.length(number(f[1], "elevation")), surface});
 }
 
-void fan_line(FanDraft& fan, std::string_view line) {
+void fan_line(FanDraft& fan, Scale& scale, std::string_view line, bool own_units) {
     if (line.find('=') != std::string_view::npos) {
         auto [key, value] = key_value(line);
-        if (key == "degree") {
+        if (key == "units" && own_units) {
+            if (!fan.points.empty()) {
+                throw InputError("give a fan curve's units before its points");
+            }
+            scale.imperial = system_named(value) == units::System::imperial;
+        } else if (key == "degree") {
             auto d = text::integer(value);
             if (!d || *d < 1 || *d > 5) {
                 throw InputError(std::format("a fan curve's degree is 1 to 5, not '{}'", value));
             }
             fan.degree = *d;
         } else if (key == "density") {
-            fan.density = positive(value, "density");
+            fan.density = scale.density(positive(value, "density"));
         } else {
             throw InputError(std::format("unknown fan setting '{}'", key));
         }
@@ -103,9 +138,10 @@ void fan_line(FanDraft& fan, std::string_view line) {
     if (f.size() < 2 || f.size() > 3) {
         throw InputError("a fan point is a quantity, a pressure and optionally a power");
     }
-    FanPoint p{number(f[0], "quantity"), number(f[1], "pressure"), std::nullopt};
+    FanPoint p{scale.quantity(number(f[0], "quantity")), scale.pressure(number(f[1], "pressure")),
+               std::nullopt};
     if (f.size() == 3) {
-        p.power = number(f[2], "power");
+        p.power = scale.power(number(f[2], "power"));
     }
     fan.points.push_back(p);
 }
@@ -118,7 +154,7 @@ std::size_t junction_named(const Network& n, const std::string& name) {
     return *j;
 }
 
-void airway_line(Network& n, const std::vector<std::string>& t) {
+void airway_line(Network& n, const Scale& scale, const std::vector<std::string>& t) {
     if (t.size() < 3) {
         throw InputError("an airway needs an id, a from junction and a to junction");
     }
@@ -143,15 +179,18 @@ void airway_line(Network& n, const std::vector<std::string>& t) {
             if (*r < 0) {
                 throw InputError(std::format("a resistance cannot be negative: {}", value));
             }
+            r = scale.resistance(*r);
         } else if (key == "k") {
             auto lining = airway::lining_friction_factor(value);
-            k = lining ? *lining : positive(value, "friction factor");
+            k = lining ? *lining : scale.friction(positive(value, "friction factor"));
         } else if (key == "l") {
-            length = positive(value, "length");
+            length = scale.length(positive(value, "length"));
         } else if (key == "section") {
-            section = airway::parse_section(value);
+            section = scale.section(airway::parse_section(value));
         } else if (key == "shock") {
-            shocks.push_back(shock::parse(value));
+            auto parsed = shock::parse(value);
+            parsed.area = scale.area(parsed.area);
+            shocks.push_back(parsed);
         } else if (key == "fan") {
             auto f = n.find_fan(value);
             if (!f) {
@@ -159,9 +198,9 @@ void airway_line(Network& n, const std::vector<std::string>& t) {
             }
             b.fan = *f;
         } else if (key == "fixed") {
-            b.fixed_quantity = positive(value, "fixed quantity");
+            b.fixed_quantity = scale.quantity(positive(value, "fixed quantity"));
         } else if (key == "density") {
-            b.density = positive(value, "density");
+            b.density = scale.density(positive(value, "density"));
         } else if (key == "note") {
             b.note = std::string(value);
         } else {
@@ -213,11 +252,38 @@ void at_line(int line, F&& f) {
     }
 }
 
+/// The units the [network] section names, read before anything else so that every figure in the
+/// file is taken in them wherever the sections fall.
+Scale scale_of(std::string_view all) {
+    Scale scale;
+    bool in_network = false;
+    for (const auto& [number, raw] : text::lines(all)) {
+        auto line = text::strip_comment(raw);
+        if (line.empty()) {
+            continue;
+        }
+        if (line.front() == '[') {
+            in_network = text::iequals(text::trim(line.substr(1, line.size() - 2)), "network");
+            continue;
+        }
+        auto eq = line.find('=');
+        if (in_network && eq != std::string_view::npos &&
+            text::iequals(text::trim(line.substr(0, eq)), "units")) {
+            at_line(number, [&] {
+                scale.imperial =
+                    system_named(text::trim(line.substr(eq + 1))) == units::System::imperial;
+            });
+        }
+    }
+    return scale;
+}
+
 }  // namespace
 
 Network read_network(std::string_view all) {
     Network n;
     Part part = Part::none;
+    Scale scale = scale_of(all);
     std::vector<FanDraft> fans;
     std::vector<AirwayLine> airways;
 
@@ -252,13 +318,13 @@ Network read_network(std::string_view all) {
                 case Part::none:
                     throw InputError("everything in a network file belongs to a section");
                 case Part::network:
-                    network_setting(n, line);
+                    network_setting(n, scale, line);
                     break;
                 case Part::junctions:
-                    junction_line(n, line);
+                    junction_line(n, scale, line);
                     break;
                 case Part::fan:
-                    fan_line(fans.back(), line);
+                    fan_line(fans.back(), scale, line, false);
                     break;
                 case Part::airways:
                     airways.push_back({number, text::tokens(line)});
@@ -273,7 +339,7 @@ Network read_network(std::string_view all) {
         });
     }
     for (const auto& a : airways) {
-        at_line(a.line, [&] { airway_line(n, a.tokens); });
+        at_line(a.line, [&] { airway_line(n, scale, a.tokens); });
     }
     if (n.branches().empty()) {
         throw InputError("the network has no airways");
@@ -287,10 +353,11 @@ Network read_network_file(const std::filesystem::path& path) {
 
 FanCurve read_fan_curve(std::string_view all) {
     FanDraft fan;
+    Scale scale;
     for (const auto& [number, raw] : text::lines(all)) {
         auto line = text::strip_comment(raw);
         if (!line.empty()) {
-            at_line(number, [&] { fan_line(fan, line); });
+            at_line(number, [&] { fan_line(fan, scale, line, true); });
         }
     }
     if (fan.points.empty()) {

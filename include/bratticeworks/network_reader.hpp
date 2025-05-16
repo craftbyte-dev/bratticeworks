@@ -10,12 +10,14 @@ namespace bw {
 /// Reads a network from the text of a network file.
 ///
 /// The file is in sections. `[network]` holds `name = ...`, `density = ...` for the mine air and
-/// `outside = ...` for the density of the open air at the surface. `[junctions]`
-/// lists one junction a line as its name, its elevation in metres and, for a shaft top or portal,
-/// the word `surface`. Each `[fan NAME]` section holds optional `degree = ...` and `density = ...`
-/// lines and then the manufacturer's points, one a line, as quantity, pressure and optionally
-/// shaft power in kW. `[airways]` lists one airway a line as its id, the junction it starts at,
-/// the junction it ends at, then any of:
+/// `outside = ...` for the density of the open air at the surface, and `units = imperial` for a
+/// file whose figures are in feet, cfm, inches of water, practical units of resistance, friction
+/// factors of 10^-10 lbf min^2/ft^4, pounds per cubic foot and horsepower. `[junctions]` lists one
+/// junction a line as its name, its elevation in metres and, for a shaft top or portal, the word
+/// `surface`. Each `[fan NAME]` section holds optional `degree = ...` and `density = ...` lines and
+/// then the manufacturer's points, one a line, as quantity, pressure and optionally shaft power in
+/// kW. `[airways]` lists one airway a line as its id, the junction it starts at, the junction it
+/// ends at, then any of:
 ///
 ///     r=0.012               a resistance in N s^2/m^8, measured or worked out elsewhere
 ///     k=0.012 or k=bolted   a friction factor, or a lining from the table
@@ -36,7 +38,7 @@ Network read_network(std::string_view text);
 Network read_network_file(const std::filesystem::path& path);
 
 /// Reads a fan curve on its own: the lines of a `[fan NAME]` section without the header, as
-/// optional `degree = ...` and `density = ...` settings and then one point a line.
+/// optional `units = ...`, `degree = ...` and `density = ...` settings and then one point a line.
 FanCurve read_fan_curve(std::string_view text);
 
 }  // namespace bw

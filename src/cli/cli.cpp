@@ -126,7 +126,7 @@ constexpr std::array<Command, 11> commands{{
      "  --efficiency PCT   of the fans; 70 by default\n",
      size_command},
     {"solve", "work out how the air divides through a network",
-     "bratticeworks solve [--junctions] [--json | --csv] NETWORK",
+     "bratticeworks solve [--junctions] [--imperial] [--json | --csv] NETWORK",
      "Distributes the air through every airway by the Hardy Cross method and prints each\n"
      "airway's quantity, velocity and pressure drop, the duty of every fan and the regulator\n"
      "each fixed quantity needs, with the opening to cut where the airway's section is known,\n"
@@ -134,6 +134,7 @@ constexpr std::array<Command, 11> commands{{
      "Where the air in the shafts differs in density from the outside air, the natural\n"
      "ventilation pressure around each mesh is printed as well.\n\n"
      "  --junctions   also print the pressure at each junction against the outside air\n"
+     "  --imperial    print kcfm, fpm, inches of water, practical units, feet and hp\n"
      "  --json        write the airways, fans, junctions and natural ventilation as JSON\n"
      "  --csv         write the airway table, or with --junctions the junction table, as\n"
      "                comma separated values\n",

@@ -10,6 +10,7 @@
 #include "bratticeworks/error.hpp"
 #include "bratticeworks/shock.hpp"
 #include "bratticeworks/solver.hpp"
+#include "bratticeworks/units.hpp"
 
 using Catch::Approx;
 using Catch::Matchers::ContainsSubstring;
@@ -149,4 +150,58 @@ TEST_CASE("text outside a section and empty networks are refused", "[reader]") {
                       ContainsSubstring("no airways"));
     CHECK_THROWS_WITH(bw::read_network_file("no/such/network.ini"),
                       ContainsSubstring("cannot open"));
+}
+
+TEST_CASE("an imperial network file is read into metric", "[reader]") {
+    auto n = bw::read_network(R"([airways]
+1  TOP  BOT  r=2.5
+2  BOT  E1   k=65 l=3000 section="rect 16x13" fixed=60000
+3  E1   TOP  r=1.0 fan=main shock="expansion 100 200"
+[junctions]
+TOP  500  surface
+BOT  -820
+E1   -835
+[network]
+units = imperial
+density = 0.075
+[fan main]
+degree = 2
+50000   6.0  80
+100000  5.5  120
+150000  4.0  150
+)");
+    CHECK(n.junction(1).elevation == Approx(bw::units::metres(-820)));
+    CHECK(n.density == Approx(bw::units::kilograms_per_cubic_metre(0.075)));
+    CHECK(n.branch(0).resistance == Approx(bw::units::resistance_si(2.5)));
+    CHECK(n.branch(1).area == Approx(bw::units::square_metres(208)));
+    CHECK(n.branch(1).length == Approx(bw::units::metres(3000)));
+    CHECK(n.branch(1).fixed_quantity == Approx(bw::units::cubic_metres_per_second(60000)));
+    auto section = bw::airway::Section{bw::units::square_metres(208), bw::units::metres(58)};
+    CHECK(n.branch(1).resistance ==
+          Approx(bw::airway::resistance(bw::units::friction_factor_si(65), bw::units::metres(3000),
+                                        section, n.density)));
+    double q = bw::units::cubic_metres_per_second(100000);
+    CHECK(n.fan(0).curve.pressure(q) == Approx(bw::units::pascals_from_inches(5.5)).epsilon(1e-6));
+    CHECK(n.fan(0).curve.power(q) == Approx(bw::units::kilowatts(120)).epsilon(1e-6));
+    double expansion = bw::shock::resistance(0.25, bw::units::square_metres(100), n.density);
+    CHECK(n.branch(2).resistance == Approx(bw::units::resistance_si(1.0) + expansion));
+}
+
+TEST_CASE("units must be named properly", "[reader]") {
+    CHECK_THROWS_WITH(bw::read_network("[network]\nunits = cubits\n"),
+                      ContainsSubstring("line 2: units are metric or imperial, not 'cubits'"));
+    auto metric = bw::read_network(
+        "[network]\nunits = metric\n[junctions]\nA 0 surface\nB -5\n"
+        "[airways]\n1 A B r=1\n");
+    CHECK(metric.junction(1).elevation == -5);
+}
+
+TEST_CASE("a fan curve on its own can be imperial", "[reader]") {
+    auto c = bw::read_fan_curve("units = imperial\ndegree = 1\n50000 6\n150000 4\n");
+    CHECK(c.pressure(bw::units::cubic_metres_per_second(100000)) ==
+          Approx(bw::units::pascals_from_inches(5.0)));
+    CHECK_THROWS_WITH(bw::read_fan_curve("degree = 1\n50000 6\nunits = imperial\n150000 4\n"),
+                      ContainsSubstring("before its points"));
+    CHECK_THROWS_WITH(bw::read_network("[fan main]\nunits = imperial\n"),
+                      ContainsSubstring("unknown fan setting 'units'"));
 }

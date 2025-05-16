@@ -65,6 +65,10 @@ double practical_units(double ns2_per_m8);
 double friction_factor_si(double imperial_e10);
 double friction_factor_imperial(double kg_per_m3);
 
+/// Horsepower to kilowatts and back.
+double kilowatts(double horsepower);
+double horsepower(double kilowatts);
+
 /// Degrees Fahrenheit to Celsius and back.
 double celsius(double fahrenheit);
 double fahrenheit(double celsius);

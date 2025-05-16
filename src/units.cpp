@@ -82,6 +82,14 @@ double friction_factor_imperial(double kg_per_m3) {
     return kg_per_m3 / friction_factor_si(1.0);
 }
 
+double kilowatts(double hp) {
+    return hp * 0.745699872;
+}
+
+double horsepower(double kw) {
+    return kw / 0.745699872;
+}
+
 double celsius(double f) {
     return (f - 32.0) * 5.0 / 9.0;
 }

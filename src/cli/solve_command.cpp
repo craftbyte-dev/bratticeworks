@@ -5,21 +5,57 @@
 #include "bratticeworks/regulator.hpp"
 #include "bratticeworks/results.hpp"
 #include "bratticeworks/table.hpp"
+#include "bratticeworks/units.hpp"
 #include "commands.hpp"
 
 namespace bw::cli {
 
 namespace {
 
-Table airway_table(const Network& n, const Solution& s) {
+/// How the text tables print their figures.
+struct Display {
+    bool imperial = false;
+    std::string quantity_unit() const { return imperial ? "kcfm" : "m3/s"; }
+    std::string velocity_unit() const { return imperial ? "fpm" : "m/s"; }
+    std::string pressure_unit() const { return imperial ? "in.wg" : "Pa"; }
+    std::string resistance_unit() const { return imperial ? "P.U." : "Ns2/m8"; }
+    std::string q(double v) const {
+        return imperial ? fixed(units::cubic_feet_per_minute(v) / 1000.0, 1) : fixed(v, 2);
+    }
+    std::string v(const std::optional<double>& x) const {
+        if (!x) {
+            return "-";
+        }
+        return imperial ? fixed(units::feet_per_minute(*x), 0) : fixed(*x, 2);
+    }
+    std::string p(double x, int metric_decimals = 1) const {
+        return imperial ? fixed(units::inches_of_water(x), 2) : fixed(x, metric_decimals);
+    }
+    std::string r(double x) const {
+        return imperial ? fixed(units::practical_units(x), 4) : fixed(x, 5);
+    }
+    std::string length(double x) const { return imperial ? fixed(units::feet(x), 0) : fixed(x, 1); }
+    std::string area(double x) const {
+        return imperial ? fixed(units::square_feet(x), 1) : fixed(x, 2);
+    }
+    std::string power(const std::optional<double>& x) const {
+        if (!x) {
+            return "-";
+        }
+        return imperial ? fixed(units::horsepower(*x), 0) : fixed(*x, 1);
+    }
+    std::string power_unit() const { return imperial ? "hp" : "kW"; }
+};
+
+Table airway_table(const Network& n, const Solution& s, const Display& d = {}) {
     Table t;
     t.column("airway", Table::Align::left)
         .column("from", Table::Align::left)
         .column("to", Table::Align::left)
-        .column("m3/s")
-        .column("m/s")
-        .column("Pa")
-        .column("Ns2/m8")
+        .column(d.quantity_unit())
+        .column(d.velocity_unit())
+        .column(d.pressure_unit())
+        .column(d.resistance_unit())
         .column("", Table::Align::left);
     for (std::size_t i = 0; i < n.branches().size(); ++i) {
         const auto& b = n.branch(i);
@@ -27,14 +63,13 @@ Table airway_table(const Network& n, const Solution& s) {
         if (b.fan) {
             note = "fan " + n.fan(*b.fan).name + (note.empty() ? "" : ", " + note);
         }
-        t.row({b.id, n.junction(b.from).name, n.junction(b.to).name, fixed(s.quantity[i], 2),
-               fixed_or_dash(velocity(n, s, i), 2), fixed(s.pressure_drop[i], 1),
-               fixed(b.resistance, 5), note});
+        t.row({b.id, n.junction(b.from).name, n.junction(b.to).name, d.q(s.quantity[i]),
+               d.v(velocity(n, s, i)), d.p(s.pressure_drop[i]), d.r(b.resistance), note});
     }
     return t;
 }
 
-void print_fans(const Network& n, const Solution& s, std::ostream& out) {
+void print_fans(const Network& n, const Solution& s, std::ostream& out, const Display& u) {
     auto duties = fan_duties(n, s);
     if (duties.empty()) {
         return;
@@ -43,10 +78,10 @@ void print_fans(const Network& n, const Solution& s, std::ostream& out) {
     Table t;
     t.column("fan", Table::Align::left)
         .column("airway", Table::Align::left)
-        .column("m3/s")
-        .column("Pa")
-        .column("air kW")
-        .column("shaft kW")
+        .column(u.quantity_unit())
+        .column(u.pressure_unit())
+        .column("air " + u.power_unit())
+        .column("shaft " + u.power_unit())
         .column("eff %")
         .column("", Table::Align::left);
     for (const auto& d : duties) {
@@ -55,20 +90,19 @@ void print_fans(const Network& n, const Solution& s, std::ostream& out) {
         if (d.efficiency) {
             pct = *d.efficiency * 100.0;
         }
-        t.row({n.fan(d.fan).name, id_of(n, d.branch), fixed(d.quantity, 2), fixed(d.pressure, 0),
-               fixed(d.air_power, 1), fixed_or_dash(d.shaft_power, 1), fixed_or_dash(pct, 1),
-               state});
+        t.row({n.fan(d.fan).name, id_of(n, d.branch), u.q(d.quantity), u.p(d.pressure, 0),
+               u.power(d.air_power), u.power(d.shaft_power), fixed_or_dash(pct, 1), state});
     }
     t.print(out);
 }
 
-void print_regulators(const Network& n, const Solution& s, std::ostream& out) {
+void print_regulators(const Network& n, const Solution& s, std::ostream& out, const Display& u) {
     Table t;
     t.column("airway", Table::Align::left)
-        .column("m3/s")
-        .column("Pa")
-        .column("Ns2/m8")
-        .column("opening m2")
+        .column(u.quantity_unit())
+        .column(u.pressure_unit())
+        .column(u.resistance_unit())
+        .column(u.imperial ? "opening ft2" : "opening m2")
         .column("", Table::Align::left);
     for (std::size_t i = 0; i < n.branches().size(); ++i) {
         if (!n.branch(i).fixed_quantity) {
@@ -78,10 +112,10 @@ void print_regulators(const Network& n, const Solution& s, std::ostream& out) {
         const auto& area = n.branch(i).area;
         std::string opening = "-";
         if (p > 0 && area) {
-            opening = fixed(regulator::opening(p, *area, s.quantity[i], n.density_in(i)), 2);
+            opening = u.area(regulator::opening(p, *area, s.quantity[i], n.density_in(i)));
         }
-        t.row({id_of(n, i), fixed(s.quantity[i], 2), fixed(std::abs(p), 1),
-               p > 0 ? fixed(regulator_resistance(p, s.quantity[i]), 5) : "-", opening,
+        t.row({id_of(n, i), u.q(s.quantity[i]), u.p(std::abs(p)),
+               p > 0 ? u.r(regulator_resistance(p, s.quantity[i])) : "-", opening,
                p > 0 ? "regulator" : "booster needed"});
     }
     if (t.rows() > 0) {
@@ -90,13 +124,13 @@ void print_regulators(const Network& n, const Solution& s, std::ostream& out) {
     }
 }
 
-void print_natural(const Network& n, const Solution& s, std::ostream& out) {
+void print_natural(const Network& n, const Solution& s, std::ostream& out, const Display& u) {
     Table t;
-    t.column("mesh closed by", Table::Align::left).column("Pa");
+    t.column("mesh closed by", Table::Align::left).column(u.pressure_unit());
     for (const auto& m : s.meshes) {
         double nvp = natural_ventilation(n, m);
         if (std::abs(nvp) >= 0.05) {
-            t.row({id_of(n, m.chord), fixed(nvp, 1)});
+            t.row({id_of(n, m.chord), u.p(nvp)});
         }
     }
     if (t.rows() > 0) {
@@ -105,16 +139,16 @@ void print_natural(const Network& n, const Solution& s, std::ostream& out) {
     }
 }
 
-Table junction_table(const Network& n, const Solution& s) {
+Table junction_table(const Network& n, const Solution& s, const Display& u = {}) {
     auto p = junction_pressures(n, s);
     Table t;
     t.column("junction", Table::Align::left)
-        .column("elevation m")
-        .column("Pa")
+        .column(u.imperial ? "elevation ft" : "elevation m")
+        .column(u.pressure_unit())
         .column("", Table::Align::left);
     for (std::size_t j = 0; j < n.junctions().size(); ++j) {
         const auto& jn = n.junction(j);
-        t.row({jn.name, fixed(jn.elevation, 1), fixed(p[j], 1), jn.surface ? "surface" : ""});
+        t.row({jn.name, u.length(jn.elevation), u.p(p[j]), jn.surface ? "surface" : ""});
     }
     return t;
 }
@@ -193,7 +227,12 @@ void write_json(const Network& n, const Solution& s, std::ostream& out) {
 
 int solve_command(Args& args, Streams& io) {
     bool junctions = args.flag("junctions");
+    Display display;
+    display.imperial = args.flag("imperial");
     auto format = take_format(args);
+    if (display.imperial && format != Format::text) {
+        throw UsageError("--imperial is for the printed tables; JSON and CSV stay metric");
+    }
     auto files = args.finish(1, 1);
     auto n = load_network(files[0], io);
     auto s = solved(n);
@@ -210,13 +249,13 @@ int solve_command(Args& args, Streams& io) {
                           count(n.branches().size(), "airway"),
                           count(n.junctions().size(), "junction"), count(n.fans().size(), "fan"),
                           count(static_cast<std::size_t>(s.iterations), "iteration"));
-    airway_table(n, s).print(io.out);
-    print_fans(n, s, io.out);
-    print_regulators(n, s, io.out);
-    print_natural(n, s, io.out);
+    airway_table(n, s, display).print(io.out);
+    print_fans(n, s, io.out, display);
+    print_regulators(n, s, io.out, display);
+    print_natural(n, s, io.out, display);
     if (junctions) {
         io.out << "\njunctions\n";
-        junction_table(n, s).print(io.out);
+        junction_table(n, s, display).print(io.out);
     }
     return 0;
 }

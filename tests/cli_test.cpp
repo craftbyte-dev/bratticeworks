@@ -41,8 +41,8 @@ TEST_CASE("an unknown command is named", "[cli]") {
 TEST_CASE("every command explains itself", "[cli]") {
     auto r = run({"solve", "--help"});
     CHECK(r.status == 0);
-    CHECK_THAT(r.out, StartsWith("usage: bratticeworks solve [--junctions] [--json | --csv] "
-                                 "NETWORK"));
+    CHECK_THAT(r.out, StartsWith("usage: bratticeworks solve [--junctions] [--imperial] [--json | "
+                                 "--csv] NETWORK"));
     CHECK(run({"help", "solve"}).out == r.out);
 }
 
@@ -68,7 +68,7 @@ TEST_CASE("usage problems show the command's usage", "[cli]") {
     CHECK(r.status == 2);
     CHECK(r.err ==
           "bratticeworks solve: expected a file\nusage: bratticeworks solve [--junctions] "
-          "[--json | --csv] NETWORK\n");
+          "[--imperial] [--json | --csv] NETWORK\n");
     CHECK(run({"solve", "--colour", "-"}).status == 2);
 }
 
@@ -401,4 +401,18 @@ TEST_CASE("schematic writes a DOT graph", "[cli]") {
     auto nowhere = run({"schematic", "--out", "no/such/dir/mine.dot", "-"}, two_districts);
     CHECK(nowhere.status == 1);
     CHECK_THAT(nowhere.err, ContainsSubstring("cannot write no/such/dir/mine.dot"));
+}
+
+TEST_CASE("solve prints in imperial units when asked", "[cli]") {
+    auto r = run({"solve", "--imperial", "--junctions", "-"}, two_districts);
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, ContainsSubstring("kcfm"));
+    CHECK_THAT(r.out, ContainsSubstring("in.wg"));
+    CHECK_THAT(r.out, ContainsSubstring("P.U."));
+    CHECK_THAT(r.out, ContainsSubstring("air hp"));
+    CHECK_THAT(r.out, ContainsSubstring("elevation ft"));
+    // 60 m^3/s is 127.1 thousand cfm.
+    CHECK_THAT(r.out, ContainsSubstring("  east    PB      RET     127.1"));
+    CHECK(run({"solve", "--imperial", "--json", "-"}, two_districts).status == 2);
 }
