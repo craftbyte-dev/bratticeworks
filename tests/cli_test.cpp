@@ -416,3 +416,31 @@ TEST_CASE("solve prints in imperial units when asked", "[cli]") {
     CHECK_THAT(r.out, ContainsSubstring("  east    PB      RET     127.1"));
     CHECK(run({"solve", "--imperial", "--json", "-"}, two_districts).status == 2);
 }
+
+TEST_CASE("air prints the state of the air", "[cli]") {
+    auto r = run({"air", "--pressure", "100000", "--dry", "25", "--wet", "20"});
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, ContainsSubstring("  relative humidity                 63.6  %\n"));
+    CHECK_THAT(r.out, ContainsSubstring("  density                         1.1596  kg/m3\n"));
+    auto rh = run({"air", "--dry", "30", "--humidity", "50"});
+    CHECK_THAT(rh.out, ContainsSubstring("relative humidity                 50.0  %"));
+    auto dry = run({"air", "--dry", "30"});
+    CHECK_THAT(dry.out, ContainsSubstring("relative humidity                  0.0  %"));
+}
+
+TEST_CASE("air follows the air down a shaft", "[cli]") {
+    auto r = run({"air", "--pressure", "100000", "--dry", "20", "--wet", "15", "--depth", "1000",
+                  "--gradient", "2.5", "--surface-rock", "16"});
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, ContainsSubstring("1000 m down a shaft, compressed without heat"));
+    CHECK_THAT(r.out, ContainsSubstring("  dry bulb at the foot              29.8  C\n"));
+    CHECK_THAT(r.out, ContainsSubstring("  virgin rock at the foot           41.0  C\n"));
+    auto measured = run({"air", "--dry", "20", "--depth", "500", "--bottom-dry", "24"});
+    CHECK_THAT(measured.out, ContainsSubstring("500 m down a shaft\n"));
+    CHECK(run({"air", "--dry", "20", "--wet", "15", "--humidity", "50"}).status == 2);
+    CHECK(run({"air", "--dry", "20", "--gradient", "2"}).status == 2);
+    CHECK(run({"air", "--dry", "20", "--wet", "25"}).status == 1);
+    CHECK(run({"air"}).status == 2);
+}

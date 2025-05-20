@@ -13,7 +13,23 @@ namespace bw::cli {
 
 namespace {
 
-constexpr std::array<Command, 11> commands{{
+constexpr std::array<Command, 12> commands{{
+    {"air", "work out the state of the air from a psychrometer",
+     "bratticeworks air --dry C [--wet C | --humidity PCT] [--pressure PA] [--depth M ...]",
+     "Prints the humidity, moisture content, density and enthalpy of the air from a barometer\n"
+     "reading and the dry and wet bulbs, or the relative humidity. With a depth it follows\n"
+     "the air down a shaft to the foot.\n\n"
+     "  --dry C            the dry bulb temperature\n"
+     "  --wet C            the wet bulb temperature\n"
+     "  --humidity PCT     the relative humidity, instead of the wet bulb\n"
+     "  --pressure PA      the barometric pressure; 101325 by default\n"
+     "  --depth M          follow the air this far down a shaft\n"
+     "  --bottom-dry C     the dry bulb measured at the foot; otherwise the air is taken as\n"
+     "                     compressed without gaining heat from the walls\n"
+     "  --gradient K/100M  the geothermal gradient, to print the virgin rock temperature\n"
+     "  --surface-rock C   the rock temperature just below the surface; the dry bulb if not\n"
+     "                     given\n",
+     air_command},
     {"check", "look over a solved network for trouble",
      "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] NETWORK",
      "Solves the network and reports airways too slow or too fast, airways that carry almost\n"

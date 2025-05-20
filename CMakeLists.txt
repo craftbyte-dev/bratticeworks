@@ -57,6 +57,7 @@ bratticeworks_coverage(bratticeworks_core)
 bratticeworks_sanitize(bratticeworks_core)
 
 add_library(bratticeworks_cli
+  src/cli/air_command.cpp
   src/cli/args.cpp
   src/cli/check_command.cpp
   src/cli/cli.cpp
