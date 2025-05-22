@@ -20,6 +20,7 @@ add_executable(bratticeworks_tests
   column_test.cpp
   gas_test.cpp
   json_test.cpp
+  ladder_test.cpp
   meshes_test.cpp
   natural_test.cpp
   network_reader_test.cpp

@@ -23,6 +23,7 @@ int diesel_command(Args& args, Streams& io);
 int duct_command(Args& args, Streams& io);
 int fan_command(Args& args, Streams& io);
 int fumes_command(Args& args, Streams& io);
+int ladder_command(Args& args, Streams& io);
 int methane_command(Args& args, Streams& io);
 int scenario_command(Args& args, Streams& io);
 int schematic_command(Args& args, Streams& io);

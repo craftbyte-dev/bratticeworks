@@ -13,7 +13,7 @@ namespace bw::cli {
 
 namespace {
 
-constexpr std::array<Command, 12> commands{{
+constexpr std::array<Command, 13> commands{{
     {"air", "work out the state of the air from a psychrometer",
      "bratticeworks air --dry C [--wet C | --humidity PCT] [--pressure PA] [--depth M ...]",
      "Prints the humidity, moisture content, density and enthalpy of the air from a barometer\n"
@@ -85,6 +85,20 @@ constexpr std::array<Command, 12> commands{{
      "  --target PPM     the concentration at which people may go back in\n"
      "  --every MIN      the step of the table; 5 minutes by default\n",
      fumes_command},
+    {"ladder", "work out the leakage through stoppings between an intake and return",
+     "bratticeworks ladder --crosscuts N --intake R --return R --stopping R --face R "
+     "--quantity M3/S [--all]",
+     "Follows the air out from a face along a pair of parallel airways with a stopping in each\n"
+     "crosscut, adding what each stopping leaks, and prints the air the intake must carry at\n"
+     "the mouth for the face to get its quantity.\n\n"
+     "  --crosscuts N    stoppings between the mouth and the face\n"
+     "  --intake R       resistance of the intake from one crosscut to the next\n"
+     "  --return R       the same for the return\n"
+     "  --stopping R     resistance of each stopping\n"
+     "  --face R         resistance of the face where the two meet\n"
+     "  --quantity M3/S  the air the face needs\n"
+     "  --all            print every crosscut, not only every fifth\n",
+     ladder_command},
     {"methane", "work out the air that dilutes a methane emission",
      "bratticeworks methane --emission M3/S [--limit PCT] [--intake PCT] [--width M --velocity "
      "M/S]",

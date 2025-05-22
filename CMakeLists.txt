@@ -28,6 +28,7 @@ add_library(bratticeworks_core
   src/fan.cpp
   src/gas.cpp
   src/json.cpp
+  src/ladder.cpp
   src/lines.cpp
   src/meshes.cpp
   src/network.cpp
@@ -65,6 +66,7 @@ add_library(bratticeworks_cli
   src/cli/duct_command.cpp
   src/cli/fan_command.cpp
   src/cli/gas_commands.cpp
+  src/cli/ladder_command.cpp
   src/cli/scenario_command.cpp
   src/cli/schematic_command.cpp
   src/cli/size_command.cpp

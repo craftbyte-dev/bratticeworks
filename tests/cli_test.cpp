@@ -444,3 +444,25 @@ TEST_CASE("air follows the air down a shaft", "[cli]") {
     CHECK(run({"air", "--dry", "20", "--wet", "25"}).status == 1);
     CHECK(run({"air"}).status == 2);
 }
+
+TEST_CASE("ladder prints the leakage along a pair of airways", "[cli]") {
+    std::vector<std::string> words{"ladder",   "--crosscuts", "12",         "--intake", "0.002",
+                                   "--return", "0.003",       "--stopping", "50",       "--face",
+                                   "0.05",     "--quantity",  "20"};
+    auto r = run(words);
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("20.00 m3/s at the face needs "));
+    CHECK_THAT(r.out, ContainsSubstring("reaches the face\n\n"));
+    CHECK_THAT(r.out, ContainsSubstring("\n         1  "));
+    CHECK_THAT(r.out, ContainsSubstring("\n        12  "));
+    CHECK_THAT(r.out, !ContainsSubstring("\n         2  "));
+    words.push_back("--all");
+    CHECK_THAT(run(words).out, ContainsSubstring("\n         2  "));
+    CHECK(run({"ladder", "--crosscuts", "1.5", "--intake", "0.002", "--return", "0.003",
+               "--stopping", "50", "--face", "0.05", "--quantity", "20"})
+              .status == 2);
+    auto none = run({"ladder", "--crosscuts", "0", "--intake", "0.002", "--return", "0.003",
+                     "--stopping", "50", "--face", "0.05", "--quantity", "20"});
+    CHECK_THAT(none.out, ContainsSubstring("100.0% reaches the face\n"));
+}
