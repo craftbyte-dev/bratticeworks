@@ -1,5 +1,7 @@
 #include "bratticeworks/network_reader.hpp"
 
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 #include <catch2/catch_approx.hpp>
@@ -124,7 +126,8 @@ TEST_CASE("errors in a network file name their line", "[reader]") {
         {"X1 -400 shaft", "[junctions]", "expected 'surface'"},
         {"X1", "[junctions]", "a junction is a name"},
         {"PB -300", "[junctions]", "junction 'PB' is defined twice"},
-        {"speed = 2", "[fan main]", "unknown fan setting 'speed'"},
+        {"rpm = 740", "[fan main]", "unknown fan setting 'rpm'"},
+        {"speed = 0", "[fan main]", "speed ratio must be positive"},
         {"degree = 9", "[fan main]", "degree is 1 to 5"},
         {"100", "[fan main]", "a fan point is a quantity"},
         {"[regulators]", "[fan main]", "unknown section [regulators]"},
@@ -204,4 +207,80 @@ TEST_CASE("a fan curve on its own can be imperial", "[reader]") {
                       ContainsSubstring("before its points"));
     CHECK_THROWS_WITH(bw::read_network("[fan main]\nunits = imperial\n"),
                       ContainsSubstring("unknown fan setting 'units'"));
+}
+
+namespace {
+
+/// A directory of its own under the system's temporary directory, removed afterwards. Each test
+/// names its own, since ctest runs them side by side.
+struct Scratch {
+    std::filesystem::path dir;
+    explicit Scratch(const std::string& name)
+        : dir(std::filesystem::temp_directory_path() / ("bratticeworks-" + name)) {
+        std::error_code ignored;
+        std::filesystem::remove_all(dir, ignored);
+        std::filesystem::create_directories(dir / "curves");
+    }
+    ~Scratch() {
+        std::error_code ignored;
+        std::filesystem::remove_all(dir, ignored);
+    }
+    Scratch(const Scratch&) = delete;
+    Scratch& operator=(const Scratch&) = delete;
+    void write(const std::string& name, const std::string& text) const {
+        std::ofstream(dir / name, std::ios::binary) << text;
+    }
+};
+
+const char* const curve_file = "degree = 2\n40 2640 280\n120 2960 440\n200 2000 600\n";
+
+const char* const uses_file = R"([junctions]
+DC 0 surface
+UC 0 surface
+PB -400
+[fan main]
+file = curves/main.txt
+[airways]
+1 DC PB r=0.02
+2 PB UC r=0.03 fan=main
+)";
+
+}  // namespace
+
+TEST_CASE("a fan curve can live in a file of its own", "[reader]") {
+    Scratch s("curve-file");
+    s.write("curves/main.txt", curve_file);
+    s.write("mine.ini", uses_file);
+    auto n = bw::read_network_file(s.dir / "mine.ini");
+    CHECK(n.fan(0).curve.pressure(100) == Approx(3000).epsilon(1e-9));
+    // Read from text, the file is found relative to the directory given.
+    auto m = bw::read_network(uses_file, s.dir);
+    CHECK(m.fan(0).curve.pressure(100) == Approx(3000).epsilon(1e-9));
+}
+
+TEST_CASE("a fan can run slower than its curve", "[reader]") {
+    Scratch s("fan-speed");
+    s.write("curves/main.txt", curve_file);
+    std::string text = uses_file;
+    text.replace(text.find("file = curves/main.txt"), 22, "file = curves/main.txt\nspeed = 0.9");
+    auto n = bw::read_network(text, s.dir);
+    CHECK(n.fan(0).curve.speed_ratio() == Approx(0.9));
+    CHECK(n.fan(0).curve.pressure(90) == Approx(0.81 * 3000).epsilon(1e-9));
+}
+
+TEST_CASE("fan curve files that cannot be used are reported", "[reader]") {
+    Scratch s("bad-curve-file");
+    CHECK_THROWS_WITH(bw::read_network(uses_file, s.dir),
+                      ContainsSubstring("line 5: fan main: cannot open "));
+    s.write("curves/main.txt", "degree = 2\n40 x\n");
+    CHECK_THROWS_WITH(bw::read_network(uses_file, s.dir),
+                      ContainsSubstring("curves/main.txt: line 2: pressure 'x' is not a number"));
+    std::string both = uses_file;
+    both.replace(both.find("file = curves/main.txt"), 22, "file = curves/main.txt\n40 2640");
+    CHECK_THROWS_WITH(bw::read_network(both, s.dir), ContainsSubstring("not both"));
+    std::string after = uses_file;
+    after.replace(after.find("file = curves/main.txt"), 22, "40 2640\nfile = curves/main.txt");
+    CHECK_THROWS_WITH(bw::read_network(after, s.dir), ContainsSubstring("not both"));
+    CHECK_THROWS_WITH(bw::read_fan_curve("file = other.txt\n"),
+                      ContainsSubstring("unknown fan setting 'file'"));
 }

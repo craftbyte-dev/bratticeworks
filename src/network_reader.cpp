@@ -49,6 +49,8 @@ struct FanDraft {
     int line = 0;
     int degree = 3;
     double density = 1.2;
+    double speed = 1.0;
+    std::string file;
     std::vector<FanPoint> points;
 };
 
@@ -129,10 +131,20 @@ void fan_line(FanDraft& fan, Scale& scale, std::string_view line, bool own_units
             fan.degree = *d;
         } else if (key == "density") {
             fan.density = scale.density(positive(value, "density"));
+        } else if (key == "speed" && !own_units) {
+            fan.speed = positive(value, "speed ratio");
+        } else if (key == "file" && !own_units) {
+            if (!fan.points.empty()) {
+                throw InputError("a fan takes its points from a file or lists them, not both");
+            }
+            fan.file = std::string(value);
         } else {
             throw InputError(std::format("unknown fan setting '{}'", key));
         }
         return;
+    }
+    if (!fan.file.empty()) {
+        throw InputError("a fan takes its points from a file or lists them, not both");
     }
     auto f = text::fields(line);
     if (f.size() < 2 || f.size() > 3) {
@@ -280,7 +292,7 @@ Scale scale_of(std::string_view all) {
 
 }  // namespace
 
-Network read_network(std::string_view all) {
+Network read_network(std::string_view all, const std::filesystem::path& base) {
     Network n;
     Part part = Part::none;
     Scale scale = scale_of(all);
@@ -308,7 +320,10 @@ Network read_network(std::string_view all) {
                     part = Part::airways;
                 } else if (first == "fan" && words.size() == 2) {
                     part = Part::fan;
-                    fans.push_back({std::string(words[1]), number, 3, 1.2, {}});
+                    FanDraft draft;
+                    draft.name = std::string(words[1]);
+                    draft.line = number;
+                    fans.push_back(std::move(draft));
                 } else {
                     throw InputError(std::format("unknown section [{}]", name));
                 }
@@ -335,7 +350,29 @@ Network read_network(std::string_view all) {
 
     for (auto& f : fans) {
         at_line(f.line, [&] {
-            n.add_fan({f.name, FanCurve::fit(std::move(f.points), f.degree, f.density)});
+            FanCurve curve;
+            if (!f.file.empty()) {
+                auto path = base / f.file;
+                std::string body;
+                try {
+                    body = text::read_file(path);
+                } catch (const InputError& e) {
+                    // The message already names the file.
+                    throw InputError(std::format("fan {}: {}", f.name, e.what()));
+                }
+                try {
+                    curve = read_fan_curve(body);
+                } catch (const InputError& e) {
+                    throw InputError(
+                        std::format("fan {}: {}: {}", f.name, path.generic_string(), e.what()));
+                }
+            } else {
+                curve = FanCurve::fit(std::move(f.points), f.degree, f.density);
+            }
+            if (f.speed != 1.0) {
+                curve = curve.scaled(f.speed, curve.density());
+            }
+            n.add_fan({f.name, curve});
         });
     }
     for (const auto& a : airways) {
@@ -347,8 +384,12 @@ Network read_network(std::string_view all) {
     return n;
 }
 
+Network read_network(std::string_view text) {
+    return read_network(text, std::filesystem::path("."));
+}
+
 Network read_network_file(const std::filesystem::path& path) {
-    return read_network(text::read_file(path));
+    return read_network(text::read_file(path), path.parent_path());
 }
 
 FanCurve read_fan_curve(std::string_view all) {
