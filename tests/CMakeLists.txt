@@ -13,6 +13,7 @@ add_executable(bratticeworks_tests
   air_test.cpp
   duct_test.cpp
   economics_test.cpp
+  examples_test.cpp
   fan_test.cpp
   airway_test.cpp
   check_test.cpp
@@ -39,6 +40,8 @@ add_executable(bratticeworks_tests
   units_test.cpp)
 target_link_libraries(bratticeworks_tests PRIVATE bratticeworks::cli Catch2::Catch2WithMain)
 target_include_directories(bratticeworks_tests PRIVATE ${PROJECT_SOURCE_DIR}/src/cli)
+target_compile_definitions(bratticeworks_tests PRIVATE
+  BRATTICEWORKS_EXAMPLES="${PROJECT_SOURCE_DIR}/examples")
 bratticeworks_warnings(bratticeworks_tests)
 bratticeworks_coverage(bratticeworks_tests)
 bratticeworks_sanitize(bratticeworks_tests)

@@ -1,0 +1,3 @@
+# The main fan trips. With the regulators left where they were set, natural ventilation is all
+# that moves the air until the standby fan is started.
+stop main

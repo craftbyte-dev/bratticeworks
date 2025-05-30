@@ -1,0 +1,11 @@
+# Kestrel fresh air raise fan: 84 inch vane axial at 1180 rpm.
+# From the maker's sheet in standard air: cfm, total pressure in inches of water, brake hp.
+units = imperial
+degree = 2
+density = 0.075
+80000     8.92    188
+120000    8.92    232
+160000    8.28    276
+200000    7.00    320
+240000    5.08    364
+280000    2.52    408

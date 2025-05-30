@@ -32,7 +32,8 @@ struct Display {
         return imperial ? fixed(units::inches_of_water(x), 2) : fixed(x, metric_decimals);
     }
     std::string r(double x) const {
-        return imperial ? fixed(units::practical_units(x), 4) : fixed(x, 5);
+        // Practical units run to the fifth decimal place for an ordinary airway.
+        return imperial ? fixed(units::practical_units(x), 7) : fixed(x, 5);
     }
     std::string length(double x) const { return imperial ? fixed(units::feet(x), 0) : fixed(x, 1); }
     std::string area(double x) const {

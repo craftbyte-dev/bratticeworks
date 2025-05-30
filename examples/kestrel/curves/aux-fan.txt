@@ -1,0 +1,8 @@
+# Kestrel development fan: 1.1 m two stage auxiliary fan, metric sheet.
+# m3/s  Pa    kW
+degree = 2
+4    2680   32
+8    1720   38
+12   120    41
+6    2280   35
+10   1000   40

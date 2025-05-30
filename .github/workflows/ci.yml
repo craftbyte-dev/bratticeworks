@@ -81,6 +81,41 @@ jobs:
       - name: test
         run: ctest --test-dir build --output-on-failure --parallel 4
 
+  examples:
+    name: examples
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: build
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-14 -DBRATTICEWORKS_BUILD_TESTS=OFF
+          cmake --build build --parallel 4
+      - name: run every command over the examples
+        run: |
+          set -e
+          bin=build/bratticeworks
+          mine=examples/beacon-hill/beacon-hill.ini
+          $bin solve --junctions $mine
+          $bin solve --json $mine > build/beacon-hill.json
+          $bin solve --csv $mine > build/beacon-hill.csv
+          $bin check --max-velocity 10 $mine
+          $bin schematic --out build/beacon-hill.dot $mine
+          $bin survey examples/beacon-hill/march-2025-survey.ini
+          $bin survey --airways examples/beacon-hill/march-2025-survey.ini
+          for changes in examples/beacon-hill/scenarios/*.txt; do
+            $bin scenario --changes "$changes" $mine
+          done
+          $bin fan --resistance 0.04 examples/beacon-hill/curves/main-fan.txt
+          $bin solve --imperial --junctions examples/kestrel/kestrel.ini
+          $bin check --max-velocity 20 examples/kestrel/kestrel.ini
+          $bin duct --length 400 --diameter 0.9 --leakage 0.05 --fan examples/kestrel/curves/aux-fan.txt
+          $bin air --pressure 101870 --dry 4.5 --wet 3 --depth 520
+          $bin methane --emission 0.35 --width 5 --velocity 2
+          $bin diesel --weighted 250 180 120
+          $bin fumes --volume 1200 --quantity 6 --start 2000 --target 25
+          $bin size --quantity 100
+          $bin ladder --crosscuts 12 --intake 0.002 --return 0.003 --stopping 50 --face 0.05 --quantity 20
+
   coverage:
     name: coverage
     runs-on: ubuntu-24.04

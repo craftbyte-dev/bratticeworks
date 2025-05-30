@@ -1,0 +1,4 @@
+# The north stopping line is rebuilt in block and the old south district sealed, before the
+# fan is slowed to the speed the regulators would then allow.
+scale N-STOP 6
+close OLD-SOUTH 2000

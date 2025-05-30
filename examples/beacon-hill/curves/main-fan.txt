@@ -1,0 +1,12 @@
+# Beacon Hill main fan: axial, 2.8 m impeller at 740 rpm, blades at 32 degrees.
+# Read off the maker's curve for air at 1.2 kg/m3: quantity m3/s, fan pressure Pa, shaft kW.
+degree = 2
+density = 1.2
+100      3600     800
+140      3696     880
+180      3664     960
+220      3504    1040
+260      3216    1120
+300      2800    1200
+340      2256    1280
+380      1584    1360

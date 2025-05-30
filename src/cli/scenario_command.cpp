@@ -21,7 +21,9 @@ std::vector<scenario::Change> changes_from(Args& args) {
         out.push_back(scenario::parse(*c));
     }
     if (auto file = args.option("changes")) {
-        for (const auto& [number, raw] : text::lines(text::read_file(*file))) {
+        // The lines are views into the text, so the text must outlive the loop.
+        const std::string body = text::read_file(*file);
+        for (const auto& [number, raw] : text::lines(body)) {
             auto line = text::strip_comment(raw);
             if (line.empty()) {
                 continue;
