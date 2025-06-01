@@ -27,6 +27,7 @@ add_executable(bratticeworks_tests
   network_reader_test.cpp
   network_test.cpp
   numeric_test.cpp
+  properties_test.cpp
   regulator_test.cpp
   results_test.cpp
   scenario_test.cpp
