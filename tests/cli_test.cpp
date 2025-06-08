@@ -5,6 +5,8 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "bratticeworks/airway.hpp"
+#include "bratticeworks/table.hpp"
 #include "cli_support.hpp"
 
 using Catch::Matchers::ContainsSubstring;
@@ -69,4 +71,24 @@ TEST_CASE("usage problems show the command's usage", "[cli]") {
           "bratticeworks solve: expected a file\nusage: bratticeworks solve [--junctions] "
           "[--imperial] [--json | --csv] NETWORK\n");
     CHECK(run({"solve", "--colour", "-"}).status == 2);
+}
+
+TEST_CASE("help files describes every file the program reads", "[cli]") {
+    auto r = run({"help", "files"});
+    CHECK(r.status == 0);
+    for (const char* part : {"NETWORK FILES", "FAN CURVE FILES", "SURVEY FILES", "CHANGES FILES",
+                             "[airways]", "section=", "anemometer"}) {
+        INFO(part);
+        CHECK_THAT(r.out, ContainsSubstring(part));
+    }
+    CHECK_THAT(run({"help"}).out, ContainsSubstring("'bratticeworks help files'"));
+}
+
+TEST_CASE("the linings in the help match the table", "[cli]") {
+    auto r = run({"help", "files"});
+    for (const auto& l : bw::airway::linings()) {
+        INFO(l.name);
+        CHECK_THAT(r.out, ContainsSubstring(std::string(l.name) + " " +
+                                            bw::fixed(l.friction_factor, 4).substr(0, 5)));
+    }
 }

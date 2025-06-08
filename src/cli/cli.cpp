@@ -8,6 +8,7 @@
 #include "bratticeworks/error.hpp"
 #include "bratticeworks/version.hpp"
 #include "commands.hpp"
+#include "file_formats.hpp"
 
 namespace bw::cli {
 
@@ -186,7 +187,8 @@ void print_usage(std::ostream& out) {
     for (const auto& c : commands) {
         out << std::format("  {:<12}{}\n", c.name, c.summary);
     }
-    out << "\nRun 'bratticeworks COMMAND --help' for the options of a command.\n";
+    out << "\nRun 'bratticeworks COMMAND --help' for the options of a command and\n"
+           "'bratticeworks help files' for the files it reads.\n";
 }
 
 }  // namespace
@@ -199,6 +201,10 @@ int run(const std::vector<std::string>& words, std::istream& in, std::ostream& o
     }
     const std::string& name = words[0];
     if (name == "help" || name == "--help" || name == "-h") {
+        if (words.size() > 1 && words[1] == "files") {
+            out << file_formats();
+            return 0;
+        }
         if (words.size() > 1) {
             for (const auto& c : commands) {
                 if (c.name == words[1]) {

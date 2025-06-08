@@ -65,6 +65,7 @@ add_library(bratticeworks_cli
   src/cli/common.cpp
   src/cli/duct_command.cpp
   src/cli/fan_command.cpp
+  src/cli/file_formats.cpp
   src/cli/gas_commands.cpp
   src/cli/ladder_command.cpp
   src/cli/scenario_command.cpp
