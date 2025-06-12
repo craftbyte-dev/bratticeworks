@@ -157,3 +157,18 @@ TEST_CASE("solve prints in imperial units when asked", "[cli]") {
     CHECK_THAT(r.out, ContainsSubstring("  east    PB      RET     127.1"));
     CHECK(run({"solve", "--imperial", "--json", "-"}, two_districts).status == 2);
 }
+
+TEST_CASE("sensitivity ranks the airways that move the target", "[cli]") {
+    auto r = run({"sensitivity", "--target", "west", "-"}, two_districts);
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("west carries 155.79 m3/s; a 1% rise"));
+    CHECK_THAT(r.out, ContainsSubstring("\n  west "));
+    auto top = run({"sensitivity", "--target", "west", "--top", "1", "-"}, two_districts);
+    CHECK_THAT(top.out, !ContainsSubstring("\n  down "));
+    CHECK(run({"sensitivity", "-"}, two_districts).status == 2);
+    CHECK(run({"sensitivity", "--target", "west", "--top", "0", "-"}, two_districts).status == 2);
+    auto missing = run({"sensitivity", "--target", "north", "-"}, two_districts);
+    CHECK(missing.status == 1);
+    CHECK_THAT(missing.err, ContainsSubstring("no airway 'north'"));
+}

@@ -38,6 +38,7 @@ add_library(bratticeworks_core
   src/results.cpp
   src/scenario.cpp
   src/schematic.cpp
+  src/sensitivity.cpp
   src/shock.cpp
   src/solver.cpp
   src/survey.cpp
@@ -70,6 +71,7 @@ add_library(bratticeworks_cli
   src/cli/ladder_command.cpp
   src/cli/scenario_command.cpp
   src/cli/schematic_command.cpp
+  src/cli/sensitivity_command.cpp
   src/cli/size_command.cpp
   src/cli/solve_command.cpp
   src/cli/survey_command.cpp)

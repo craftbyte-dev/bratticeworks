@@ -35,6 +35,7 @@ add_executable(bratticeworks_tests
   results_test.cpp
   scenario_test.cpp
   schematic_test.cpp
+  sensitivity_test.cpp
   shock_test.cpp
   solver_test.cpp
   survey_test.cpp

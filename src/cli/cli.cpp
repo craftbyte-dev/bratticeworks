@@ -14,7 +14,7 @@ namespace bw::cli {
 
 namespace {
 
-constexpr std::array<Command, 13> commands{{
+constexpr std::array<Command, 14> commands{{
     {"air", "work out the state of the air from a psychrometer",
      "bratticeworks air --dry C [--wet C | --humidity PCT] [--pressure PA] [--depth M ...]",
      "Prints the humidity, moisture content, density and enthalpy of the air from a barometer\n"
@@ -139,6 +139,15 @@ constexpr std::array<Command, 13> commands{{
      "  --down       lay the graph out down the page rather than across it\n"
      "  --out FILE   write the graph to a file instead of standard output\n",
      schematic_command},
+    {"sensitivity", "rank the airways by how much they move the air in one",
+     "bratticeworks sensitivity --target AIRWAY [--top N] NETWORK",
+     "Solves the network, leaves every regulator at its setting, then raises each airway's\n"
+     "resistance by 1% in turn and prints the airways that move the target's air the most:\n"
+     "the change in m3/s and the percentage change for each percent of resistance. The\n"
+     "top of the list is where work on an airway pays off for the target.\n\n"
+     "  --target AIRWAY   the airway whose air matters\n"
+     "  --top N           how many airways to print; 10 by default\n",
+     sensitivity_command},
     {"size", "find the airway size of least yearly cost",
      "bratticeworks size --quantity M3/S [OPTIONS]",
      "Weighs the excavation of an airway, spread over its life with interest, against the\n"
