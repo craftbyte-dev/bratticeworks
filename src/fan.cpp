@@ -127,6 +127,19 @@ std::optional<double> FanCurve::operating_point(double resistance) const {
     return numeric::bisect(excess, lo, hi);
 }
 
+std::optional<double> FanCurve::speed_for(double quantity, double pressure) const {
+    if (!(quantity > 0) || !(pressure > 0)) {
+        throw InputError(
+            std::format("a duty needs a positive quantity and pressure, not {} m3/s at {} Pa",
+                        quantity, pressure));
+    }
+    auto meets = operating_point(pressure / (quantity * quantity));
+    if (!meets) {
+        return std::nullopt;
+    }
+    return quantity / *meets;
+}
+
 FanCurve FanCurve::scaled(double speed_ratio, double density) const {
     if (!(speed_ratio > 0) || !(density > 0)) {
         throw InputError(std::format("cannot scale a fan to speed ratio {} and density {}",

@@ -54,6 +54,13 @@ class FanCurve {
     /// The same fan at another speed and density, by the fan laws.
     FanCurve scaled(double speed_ratio, double density) const;
 
+    /// The speed, as a ratio to this curve's, at which the fan passes a quantity at a pressure:
+    /// the duty a new mine plan asks of it. Under the fan laws the system through the duty,
+    /// p = R Q^2, meets the curve at every speed in proportion, so the ratio is the duty's
+    /// quantity over the quantity at which this curve meets that system. Returns nothing when it
+    /// never does on the stable side.
+    std::optional<double> speed_for(double quantity, double pressure) const;
+
     /// The density the curve currently applies at.
     double density() const noexcept { return density_; }
 

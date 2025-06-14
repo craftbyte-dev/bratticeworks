@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
@@ -134,4 +135,37 @@ TEST_CASE("fan combines two curves", "[cli]") {
     // Standard input can only be read once, so the second curve must come from a file.
     CHECK(r.status == 1);
     CHECK(run({"fan", "--series", "a", "--parallel", "b", "-"}, fan_curve).status == 2);
+}
+
+TEST_CASE("fan finds the speed for a duty", "[cli]") {
+    auto r = run({"fan", "--duty", "180:1620", "-"}, fan_curve);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out,
+               ContainsSubstring("180.00 m3/s at 1620 Pa needs 0.900 of this curve's speed"));
+    auto stalled = run({"fan", "--duty", "20:3000", "-"}, fan_curve);
+    CHECK(stalled.status == 3);
+    CHECK_THAT(stalled.out, ContainsSubstring("no speed of this fan passes"));
+    CHECK(run({"fan", "--duty", "180", "-"}, fan_curve).status == 2);
+    CHECK(run({"fan", "--duty", "a:b", "-"}, fan_curve).status == 2);
+}
+
+namespace {
+
+/// The number a JSON document gives for a key, wherever it is.
+double json_number(const std::string& doc, const std::string& key) {
+    auto at = doc.find("\"" + key + "\": ");
+    REQUIRE(at != std::string::npos);
+    return std::stod(doc.substr(at + key.size() + 4));
+}
+
+}  // namespace
+
+TEST_CASE("fan writes JSON", "[cli]") {
+    auto r = run({"fan", "--json", "--resistance", "0.05", "--duty", "180:1620", "-"}, fan_curve);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("{\n  \"points\": 4,"));
+    CHECK_THAT(r.out, ContainsSubstring("\"stall_quantity\": "));
+    CHECK(json_number(r.out, "operating_quantity") == Catch::Approx(200.0).epsilon(1e-9));
+    CHECK(json_number(r.out, "speed_for_duty") == Catch::Approx(0.9).epsilon(1e-9));
+    CHECK(run({"fan", "--csv", "-"}, fan_curve).status == 2);
 }

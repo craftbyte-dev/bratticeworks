@@ -64,16 +64,18 @@ constexpr std::array<Command, 14> commands{{
      "  --every M         the step of the table along the duct; 50 by default\n",
      duct_command},
     {"fan", "fit a fan curve and find its duty",
-     "bratticeworks fan [--resistance R] [--speed RATIO] [--density KG/M3] "
-     "[--series CURVE | --parallel CURVE] CURVE",
+     "bratticeworks fan [--resistance R] [--duty Q:P] [--speed RATIO] [--density KG/M3] "
+     "[--series CURVE | --parallel CURVE] [--json] CURVE",
      "Fits the manufacturer's points of a fan curve, one a line as quantity, pressure and\n"
      "optionally shaft power, and prints the fitted curve across them with the stall point\n"
      "at the peak of the pressure. Exits with 3 when the fan cannot meet the resistance.\n\n"
      "  --resistance R     find where the fan meets a system of R Ns2/m8\n"
+     "  --duty Q:P         find the speed at which the fan passes Q m3/s at P Pa\n"
      "  --speed RATIO      run the fan at this fraction of the speed of its curve\n"
      "  --density KG/M3    run the fan in air of this density\n"
      "  --series CURVE     add a second fan in the same airway, pressures adding\n"
-     "  --parallel CURVE   add a second fan beside the first, quantities adding\n",
+     "  --parallel CURVE   add a second fan beside the first, quantities adding\n"
+     "  --json             write the curve and the answers as JSON\n",
      fan_command},
     {"fumes", "time how long blasting fumes take to clear",
      "bratticeworks fumes --volume M3 --quantity M3/S --start PPM --target PPM [--every MIN]",

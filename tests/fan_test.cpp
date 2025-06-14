@@ -123,3 +123,18 @@ TEST_CASE("fans in parallel add their quantities", "[fan]") {
     std::vector<FanPoint> weak{{10, 300, {}}, {20, 250, {}}, {30, 150, {}}};
     CHECK_THROWS_AS(bw::parallel(a, FanCurve::fit(weak, 2)), bw::InputError);
 }
+
+TEST_CASE("the speed for a duty follows the fan laws", "[fan]") {
+    auto c = FanCurve::fit(main_fan_points());
+    // The curve itself passes 200 m^3/s at 2000 Pa.
+    CHECK(c.speed_for(200, 2000) == Approx(1.0).epsilon(1e-9));
+    // A duty on the same system line at nine tenths of the quantity needs nine tenths the speed.
+    CHECK(c.speed_for(180, 2000 * 0.81) == Approx(0.9).epsilon(1e-9));
+    auto ratio = c.speed_for(230, 2600);
+    REQUIRE(ratio.has_value());
+    CHECK(c.scaled(*ratio, 1.2).pressure(230) == Approx(2600).epsilon(1e-6));
+    // A system so stiff the fan would be stalled at any speed.
+    CHECK_FALSE(c.speed_for(20, 3000).has_value());
+    CHECK_THROWS_AS(c.speed_for(0, 2000), bw::InputError);
+    CHECK_THROWS_AS(c.speed_for(200, -5), bw::InputError);
+}
