@@ -18,6 +18,7 @@ struct Command {
 };
 
 int air_command(Args& args, Streams& io);
+int calibrate_command(Args& args, Streams& io);
 int check_command(Args& args, Streams& io);
 int diesel_command(Args& args, Streams& io);
 int duct_command(Args& args, Streams& io);

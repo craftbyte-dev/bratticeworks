@@ -14,7 +14,7 @@ namespace bw::cli {
 
 namespace {
 
-constexpr std::array<Command, 14> commands{{
+constexpr std::array<Command, 15> commands{{
     {"air", "work out the state of the air from a psychrometer",
      "bratticeworks air --dry C [--wet C | --humidity PCT] [--pressure PA] [--depth M ...]",
      "Prints the humidity, moisture content, density and enthalpy of the air from a barometer\n"
@@ -31,6 +31,13 @@ constexpr std::array<Command, 14> commands{{
      "  --surface-rock C   the rock temperature just below the surface; the dry bulb if not\n"
      "                     given\n",
      air_command},
+    {"calibrate", "bring a network into line with a pressure survey",
+     "bratticeworks calibrate NETWORK SURVEY",
+     "Replaces the resistance of each airway the survey measured with what its leg reduced\n"
+     "to, at the density of the airway's air, then solves the calibrated network and sets the\n"
+     "quantities it gives beside those the survey measured. Legs are matched to airways by id\n"
+     "and by the junctions at their ends; legs across a fan are left out.\n",
+     calibrate_command},
     {"check", "look over a solved network for trouble",
      "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] NETWORK",
      "Solves the network and reports airways too slow or too fast, airways that carry almost\n"

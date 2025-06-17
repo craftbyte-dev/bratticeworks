@@ -21,6 +21,7 @@ include(GNUInstallDirs)
 add_library(bratticeworks_core
   src/air.cpp
   src/airway.cpp
+  src/calibrate.cpp
   src/check.cpp
   src/column.cpp
   src/duct.cpp
@@ -61,6 +62,7 @@ bratticeworks_sanitize(bratticeworks_core)
 add_library(bratticeworks_cli
   src/cli/air_command.cpp
   src/cli/args.cpp
+  src/cli/calibrate_command.cpp
   src/cli/check_command.cpp
   src/cli/cli.cpp
   src/cli/common.cpp

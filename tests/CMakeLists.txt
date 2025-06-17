@@ -16,6 +16,7 @@ add_executable(bratticeworks_tests
   examples_test.cpp
   fan_test.cpp
   airway_test.cpp
+  calibrate_test.cpp
   check_test.cpp
   cli_network_test.cpp
   cli_survey_test.cpp

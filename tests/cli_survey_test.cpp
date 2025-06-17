@@ -11,6 +11,7 @@
 using Catch::Matchers::ContainsSubstring;
 using Catch::Matchers::StartsWith;
 using support::run;
+using support::two_districts;
 
 namespace {
 
@@ -168,4 +169,11 @@ TEST_CASE("fan writes JSON", "[cli]") {
     CHECK(json_number(r.out, "operating_quantity") == Catch::Approx(200.0).epsilon(1e-9));
     CHECK(json_number(r.out, "speed_for_duty") == Catch::Approx(0.9).epsilon(1e-9));
     CHECK(run({"fan", "--csv", "-"}, fan_curve).status == 2);
+}
+
+TEST_CASE("calibrate reads one of its files at most from standard input", "[cli]") {
+    auto r = run({"calibrate", "-", "-"}, two_districts);
+    CHECK(r.status == 2);
+    CHECK_THAT(r.err, ContainsSubstring("only one of the network and the survey"));
+    CHECK(run({"calibrate", "-"}, two_districts).status == 2);
 }

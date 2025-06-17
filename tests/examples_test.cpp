@@ -127,3 +127,14 @@ TEST_CASE("every example runs through the command line", "[examples]") {
     CHECK(stop.status == 0);
     CHECK_THAT(stop.out, ContainsSubstring("stopped"));
 }
+
+TEST_CASE("the Beacon Hill survey calibrates the network", "[examples]") {
+    auto r = support::run({"calibrate", path("beacon-hill/beacon-hill.ini"),
+                           path("beacon-hill/march-2025-survey.ini")});
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, Catch::Matchers::StartsWith("8 of 8 survey legs matched an airway"));
+    CHECK_THAT(r.out, ContainsSubstring("  FACE           0.04321   0.04325   1.00\n"));
+    CHECK_THAT(r.out, ContainsSubstring("\ncalibrated model against the survey\n"));
+    CHECK_THAT(r.out, ContainsSubstring("  FACE         64.97  65.00    0.0\n"));
+}
