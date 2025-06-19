@@ -1,14 +1,18 @@
 #include <cmath>
 #include <format>
+#include <fstream>
 
 #include "bratticeworks/calibrate.hpp"
+#include "bratticeworks/error.hpp"
 #include "bratticeworks/lines.hpp"
+#include "bratticeworks/network_writer.hpp"
 #include "bratticeworks/table.hpp"
 #include "commands.hpp"
 
 namespace bw::cli {
 
 int calibrate_command(Args& args, Streams& io) {
+    auto write = args.option("write");
     auto files = args.finish(2, 2);
     if (files[0] == "-" && files[1] == "-") {
         throw UsageError("only one of the network and the survey can come from standard input");
@@ -16,6 +20,13 @@ int calibrate_command(Args& args, Streams& io) {
     auto network = load_network(files[0], io);
     auto survey = read_survey(files[1] == "-" ? text::read_all(io.in) : text::read_file(files[1]));
     auto c = calibrate(network, survey);
+    if (write) {
+        std::ofstream file(*write, std::ios::binary);
+        if (!file) {
+            throw InputError("cannot write " + *write);
+        }
+        write_network(c.network, file);
+    }
     io.out << std::format("{} of {} matched an airway of the network\n\n", c.changed.size(),
                           count(survey.legs.size(), "survey leg"));
     Table t;

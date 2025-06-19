@@ -32,11 +32,12 @@ constexpr std::array<Command, 15> commands{{
      "                     given\n",
      air_command},
     {"calibrate", "bring a network into line with a pressure survey",
-     "bratticeworks calibrate NETWORK SURVEY",
+     "bratticeworks calibrate [--write FILE] NETWORK SURVEY",
      "Replaces the resistance of each airway the survey measured with what its leg reduced\n"
      "to, at the density of the airway's air, then solves the calibrated network and sets the\n"
      "quantities it gives beside those the survey measured. Legs are matched to airways by id\n"
-     "and by the junctions at their ends; legs across a fan are left out.\n",
+     "and by the junctions at their ends; legs across a fan are left out.\n\n"
+     "  --write FILE   write the calibrated network as a network file\n",
      calibrate_command},
     {"check", "look over a solved network for trouble",
      "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] NETWORK",

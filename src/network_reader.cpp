@@ -199,6 +199,8 @@ void airway_line(Network& n, const Scale& scale, const std::vector<std::string>&
             length = scale.length(positive(value, "length"));
         } else if (key == "section") {
             section = scale.section(airway::parse_section(value));
+        } else if (key == "area") {
+            b.area = scale.area(positive(value, "area"));
         } else if (key == "shock") {
             auto parsed = shock::parse(value);
             parsed.area = scale.area(parsed.area);
@@ -220,8 +222,8 @@ void airway_line(Network& n, const Scale& scale, const std::vector<std::string>&
         }
     }
     double total = r.value_or(0.0);
-    if (k || length) {
-        if (!k || !length || !section) {
+    if (k) {
+        if (!length || !section) {
             throw InputError(
                 std::format("airway {} needs k=, l= and section= together to work out its "
                             "resistance",
@@ -245,6 +247,9 @@ void airway_line(Network& n, const Scale& scale, const std::vector<std::string>&
     }
     b.resistance = total;
     if (section) {
+        if (b.area) {
+            throw InputError(std::format("airway {} gives both a section and an area", b.id));
+        }
         b.area = section->area;
     }
     b.length = length.value_or(0.0);

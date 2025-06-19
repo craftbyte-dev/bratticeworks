@@ -138,3 +138,20 @@ TEST_CASE("the Beacon Hill survey calibrates the network", "[examples]") {
     CHECK_THAT(r.out, ContainsSubstring("\ncalibrated model against the survey\n"));
     CHECK_THAT(r.out, ContainsSubstring("  FACE         64.97  65.00    0.0\n"));
 }
+
+TEST_CASE("a calibrated network is written out and reads back", "[examples]") {
+    auto out = std::filesystem::temp_directory_path() / "bratticeworks-calibrated.ini";
+    auto r =
+        support::run({"calibrate", "--write", out.string(), path("beacon-hill/beacon-hill.ini"),
+                      path("beacon-hill/march-2025-survey.ini")});
+    REQUIRE(r.status == 0);
+    auto n = bw::read_network_file(out);
+    auto face = *n.find_branch("FACE");
+    CHECK(n.branch(face).resistance == Approx(0.04325).epsilon(1e-3));
+    CHECK(n.branch(face).fixed_quantity == 65.0);
+    std::filesystem::remove(out);
+    auto nowhere = support::run({"calibrate", "--write", "no/such/dir/x.ini",
+                                 path("beacon-hill/beacon-hill.ini"),
+                                 path("beacon-hill/march-2025-survey.ini")});
+    CHECK(nowhere.status == 1);
+}

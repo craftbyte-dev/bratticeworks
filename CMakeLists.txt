@@ -34,6 +34,7 @@ add_library(bratticeworks_core
   src/meshes.cpp
   src/network.cpp
   src/network_reader.cpp
+  src/network_writer.cpp
   src/numeric.cpp
   src/regulator.cpp
   src/results.cpp

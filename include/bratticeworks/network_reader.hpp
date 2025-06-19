@@ -24,6 +24,7 @@ namespace bw {
 ///     k=0.012 or k=bolted   a friction factor, or a lining from the table
 ///     l=450                 the length, m
 ///     section="rect 5x4"    the cross section, as bw::airway::parse_section reads it
+///     area=18.5             the area alone, m^2, for velocities, when the shape is not known
 ///     shock="bend 90 0.5"   a shock loss, as bw::shock::parse reads it; may be repeated
 ///     fan=main              the fan installed in the airway
 ///     fixed=25              a quantity, m^3/s, a regulator in the airway holds

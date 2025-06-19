@@ -64,6 +64,12 @@ class FanCurve {
     /// The density the curve currently applies at.
     double density() const noexcept { return density_; }
 
+    /// The density the manufacturer's points were given at.
+    double rated_density() const noexcept { return base_density_; }
+
+    /// The degree of the polynomial fitted to the pressures.
+    int degree() const noexcept { return static_cast<int>(pressure_coef_.size()) - 1; }
+
     /// The speed relative to the speed the points were read at.
     double speed_ratio() const noexcept { return speed_; }
 

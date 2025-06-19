@@ -31,6 +31,7 @@ NETWORK FILES are in sections, which may come in any order.
     k=0.012 or k=bolted  a friction factor, or one of the linings below
     l=450                the length, m
     section="rect 5x4"   rect WxH, arch WxH (height to the crown), circle D, area A per P
+    area=18.5            the area alone, for velocities, when the shape is not known
     shock="bend 90 0.5"  bend DEG R/W, expansion A1 A2, contraction A1 A2, entry, exit,
                          obstruction AREA AIRWAY-AREA [DRAG]; may be repeated
     fan=main             the fan in the airway, blowing from -> to
