@@ -1,6 +1,7 @@
 #include <cmath>
 #include <format>
 
+#include "bratticeworks/error.hpp"
 #include "bratticeworks/json.hpp"
 #include "bratticeworks/regulator.hpp"
 #include "bratticeworks/results.hpp"
@@ -228,6 +229,10 @@ void write_json(const Network& n, const Solution& s, std::ostream& out) {
 
 int solve_command(Args& args, Streams& io) {
     bool junctions = args.flag("junctions");
+    SolveOptions options;
+    if (args.flag("newton")) {
+        options.method = Method::newton;
+    }
     Display display;
     display.imperial = args.flag("imperial");
     auto format = take_format(args);
@@ -236,7 +241,12 @@ int solve_command(Args& args, Streams& io) {
     }
     auto files = args.finish(1, 1);
     auto n = load_network(files[0], io);
-    auto s = solved(n);
+    Solution s;
+    try {
+        s = solve(n, options);
+    } catch (const NetworkError& e) {
+        throw InputError(e.what());
+    }
     if (format == Format::json) {
         write_json(n, s, io.out);
         return 0;

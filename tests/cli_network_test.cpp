@@ -172,3 +172,11 @@ TEST_CASE("sensitivity ranks the airways that move the target", "[cli]") {
     CHECK(missing.status == 1);
     CHECK_THAT(missing.err, ContainsSubstring("no airway 'north'"));
 }
+
+TEST_CASE("solve can use Newton's method", "[cli]") {
+    auto hc = run({"solve", "-"}, two_districts);
+    auto nr = run({"solve", "--newton", "-"}, two_districts);
+    REQUIRE(nr.status == 0);
+    // The same tables, reached in a different number of passes.
+    CHECK(hc.out.substr(hc.out.find("\n\n")) == nr.out.substr(nr.out.find("\n\n")));
+}

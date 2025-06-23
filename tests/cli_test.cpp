@@ -42,8 +42,8 @@ TEST_CASE("an unknown command is named", "[cli]") {
 TEST_CASE("every command explains itself", "[cli]") {
     auto r = run({"solve", "--help"});
     CHECK(r.status == 0);
-    CHECK_THAT(r.out, StartsWith("usage: bratticeworks solve [--junctions] [--imperial] [--json | "
-                                 "--csv] NETWORK"));
+    CHECK_THAT(r.out, StartsWith("usage: bratticeworks solve [--junctions] [--imperial] [--newton] "
+                                 "[--json | --csv] NETWORK"));
     CHECK(run({"help", "solve"}).out == r.out);
 }
 
@@ -69,7 +69,7 @@ TEST_CASE("usage problems show the command's usage", "[cli]") {
     CHECK(r.status == 2);
     CHECK(r.err ==
           "bratticeworks solve: expected a file\nusage: bratticeworks solve [--junctions] "
-          "[--imperial] [--json | --csv] NETWORK\n");
+          "[--imperial] [--newton] [--json | --csv] NETWORK\n");
     CHECK(run({"solve", "--colour", "-"}).status == 2);
 }
 

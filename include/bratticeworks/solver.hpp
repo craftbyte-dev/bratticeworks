@@ -7,10 +7,20 @@
 
 namespace bw {
 
-/// When to stop iterating.
+/// How the mesh corrections are found.
+enum class Method {
+    /// Each mesh corrected in turn from its own residual and slope, as Hardy Cross did by hand.
+    hardy_cross,
+    /// Every mesh corrected at once from the full Jacobian of the mesh equations, which
+    /// settles in a handful of passes where many meshes share airways.
+    newton,
+};
+
+/// When to stop iterating, and how.
 struct SolveOptions {
     double tolerance = 1e-6;    ///< stop once no mesh correction exceeds this, m^3/s
     int max_iterations = 5000;  ///< throw if the corrections have not settled by then
+    Method method = Method::hardy_cross;
 };
 
 /// The resistance a regulator must add to drop a pressure at a quantity, N s^2/m^8, or zero when

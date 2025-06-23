@@ -199,3 +199,34 @@ TEST_CASE("fixing the quantity of a single loop throttles the main fan", "[solve
     CHECK(s.regulator_pressure[1] == Approx(2500.0).epsilon(1e-9));
     CHECK(s.fan_pressure[2] == Approx(3000.0).epsilon(1e-9));
 }
+
+TEST_CASE("Newton's method finds the same air in fewer passes", "[solver]") {
+    bw::SolveOptions newton;
+    newton.method = bw::Method::newton;
+    for (double crosscut : {0.05, 0.2, 1.0}) {
+        INFO(crosscut);
+        auto n = bridge(crosscut);
+        auto hc = bw::solve(n);
+        auto nr = bw::solve(n, newton);
+        for (std::size_t b = 0; b < n.branches().size(); ++b) {
+            CHECK(nr.quantity[b] == Approx(hc.quantity[b]).epsilon(1e-7));
+        }
+        CHECK(nr.iterations <= hc.iterations);
+    }
+}
+
+TEST_CASE("Newton's method holds fixed quantities too", "[solver]") {
+    Network n = single_loop(0.01, 0.03, 0.01);
+    n.add_branch(edge("second", 2, 3, 0.12));
+    n.branch(3).fixed_quantity = 40.0;
+    bw::SolveOptions newton;
+    newton.method = bw::Method::newton;
+    auto hc = bw::solve(n);
+    auto nr = bw::solve(n, newton);
+    CHECK(nr.quantity[3] == Approx(40.0));
+    CHECK(nr.regulator_pressure[3] == Approx(hc.regulator_pressure[3]).epsilon(1e-6));
+    // Every mesh fixed leaves Newton nothing to do.
+    Network all = single_loop(0.01, 0.03, 0.01);
+    all.branch(1).fixed_quantity = 100.0;
+    CHECK(bw::solve(all, newton).quantity[1] == Approx(100.0));
+}

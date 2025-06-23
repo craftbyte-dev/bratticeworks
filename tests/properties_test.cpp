@@ -153,3 +153,28 @@ TEST_CASE("a duct never delivers more than its fan passes", "[properties]") {
         CHECK(duty.stations.back().quantity == Approx(duty.face_quantity));
     }
 }
+
+TEST_CASE("Newton's method agrees with Hardy Cross on random mines", "[properties]") {
+    std::mt19937 rng(424242);
+    bw::SolveOptions newton;
+    newton.method = bw::Method::newton;
+    int fewer = 0;
+    for (int trial = 0; trial < 60; ++trial) {
+        INFO("trial " << trial);
+        auto n = random_mine(rng, 8 + trial % 10, 6 + trial % 7);
+        auto hc = bw::solve(n);
+        auto nr = bw::solve(n, newton);
+        // Hardy Cross stops when each pass moves the air little, which on a slowly settling
+        // network can leave it further from the answer than its last step; hold it tighter to
+        // compare.
+        bw::SolveOptions tight;
+        tight.tolerance = 1e-11;
+        auto exact = bw::solve(n, tight);
+        for (std::size_t b = 0; b < n.branches().size(); ++b) {
+            CHECK(nr.quantity[b] == Approx(exact.quantity[b]).margin(1e-5));
+        }
+        fewer += nr.iterations < hc.iterations ? 1 : 0;
+    }
+    // Where meshes share airways Newton settles in fewer passes nearly every time.
+    CHECK(fewer > 50);
+}

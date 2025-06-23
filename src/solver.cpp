@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <optional>
+#include <utility>
 
 #include "bratticeworks/error.hpp"
+#include "bratticeworks/numeric.hpp"
 
 namespace bw {
 
@@ -24,6 +27,98 @@ std::pair<double, double> fan_at(const Network& n, const Branch& b, double q) {
 double fan_start(const Network& n, const Branch& b) {
     const auto& curve = n.fan(*b.fan).curve;
     return 0.5 * (curve.stall_quantity() + curve.max_quantity());
+}
+
+/// The pressure a branch loses less what drives it, and how that changes with its quantity.
+std::pair<double, double> head(const Network& n, const Solution& s, std::size_t branch) {
+    const auto& b = n.branch(branch);
+    double q = s.quantity[branch];
+    auto [fp, fs] = fan_at(n, b, q);
+    return {b.resistance * q * std::abs(q) - fp - s.natural_pressure[branch],
+            2.0 * b.resistance * std::abs(q) - fs};
+}
+
+/// One pass of Hardy Cross: each free mesh corrected in turn. Returns the largest correction.
+double hardy_cross_pass(const Network& network, Solution& s) {
+    double largest = 0;
+    for (const auto& m : s.meshes) {
+        if (network.branch(m.chord).fixed_quantity) {
+            continue;
+        }
+        double residual = 0;
+        double slope = 0;
+        for (const auto& mb : m.branches) {
+            auto [h, dh] = head(network, s, mb.branch);
+            residual += mb.sign * h;
+            slope += dh;
+        }
+        if (!(slope > 0)) {
+            // A mesh with no resistance carrying any flow, or a fan pushed into stall; a small
+            // step keeps the iteration moving without leaping across the curve.
+            slope = std::max(1e-3, std::abs(residual));
+        }
+        double dq = -residual / slope;
+        for (const auto& mb : m.branches) {
+            s.quantity[mb.branch] += mb.sign * dq;
+        }
+        largest = std::max(largest, std::abs(dq));
+    }
+    return largest;
+}
+
+/// One Newton pass over all the free meshes together. Returns the largest correction, or
+/// nothing when the Jacobian is singular or not positive along its diagonal.
+std::optional<double> newton_pass(const Network& network, Solution& s) {
+    std::vector<std::size_t> free;
+    std::vector<int> slot(s.meshes.size(), -1);
+    for (std::size_t m = 0; m < s.meshes.size(); ++m) {
+        if (!network.branch(s.meshes[m].chord).fixed_quantity) {
+            slot[m] = static_cast<int>(free.size());
+            free.push_back(m);
+        }
+    }
+    if (free.empty()) {
+        return 0.0;
+    }
+    // Which free meshes each branch belongs to, and which way round.
+    std::vector<std::vector<std::pair<std::size_t, int>>> through(network.branches().size());
+    for (std::size_t m : free) {
+        for (const auto& mb : s.meshes[m].branches) {
+            through[mb.branch].push_back({static_cast<std::size_t>(slot[m]), mb.sign});
+        }
+    }
+    std::size_t k = free.size();
+    std::vector<std::vector<double>> jacobian(k, std::vector<double>(k, 0.0));
+    std::vector<double> residual(k, 0.0);
+    for (std::size_t b = 0; b < through.size(); ++b) {
+        if (through[b].empty()) {
+            continue;
+        }
+        auto [h, dh] = head(network, s, b);
+        for (const auto& [i, si] : through[b]) {
+            residual[i] -= si * h;
+            for (const auto& [j, sj] : through[b]) {
+                jacobian[i][j] += si * sj * dh;
+            }
+        }
+    }
+    for (std::size_t i = 0; i < k; ++i) {
+        if (!(jacobian[i][i] > 0)) {
+            return std::nullopt;
+        }
+    }
+    auto step = numeric::solve(std::move(jacobian), std::move(residual));
+    if (!step) {
+        return std::nullopt;
+    }
+    double largest = 0;
+    for (std::size_t i = 0; i < k; ++i) {
+        for (const auto& mb : s.meshes[free[i]].branches) {
+            s.quantity[mb.branch] += mb.sign * (*step)[i];
+        }
+        largest = std::max(largest, std::abs((*step)[i]));
+    }
+    return largest;
 }
 
 }  // namespace
@@ -75,32 +170,13 @@ Solution solve(const Network& network, const SolveOptions& options) {
     }
 
     for (s.iterations = 1; s.iterations <= options.max_iterations; ++s.iterations) {
-        double largest = 0;
-        for (const auto& m : s.meshes) {
-            if (branches[m.chord].fixed_quantity) {
-                continue;
-            }
-            double residual = 0;
-            double slope = 0;
-            for (const auto& mb : m.branches) {
-                const auto& b = branches[mb.branch];
-                double q = s.quantity[mb.branch];
-                auto [fp, fs] = fan_at(network, b, q);
-                residual +=
-                    mb.sign * (b.resistance * q * std::abs(q) - fp - s.natural_pressure[mb.branch]);
-                slope += 2.0 * b.resistance * std::abs(q) - fs;
-            }
-            if (!(slope > 0)) {
-                // A mesh with no resistance carrying any flow, or a fan pushed into stall; a
-                // small step keeps the iteration moving without leaping across the curve.
-                slope = std::max(1e-3, std::abs(residual));
-            }
-            double dq = -residual / slope;
-            for (const auto& mb : m.branches) {
-                s.quantity[mb.branch] += mb.sign * dq;
-            }
-            largest = std::max(largest, std::abs(dq));
+        std::optional<double> step;
+        if (options.method == Method::newton) {
+            step = newton_pass(network, s);
         }
+        // Hardy Cross when asked for, and whenever the Jacobian cannot be solved, as it cannot
+        // while a fan sits on the rising side of its curve.
+        double largest = step ? *step : hardy_cross_pass(network, s);
         s.last_correction = largest;
         if (!std::isfinite(largest)) {
             throw NetworkError(
