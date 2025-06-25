@@ -118,6 +118,47 @@ void recirculation(const Network& n, const Solution& s, const CheckLimits& limit
 
 }  // namespace
 
+std::vector<Finding> lint(const Network& n) {
+    std::vector<Finding> out;
+    for (std::size_t f = 0; f < n.fans().size(); ++f) {
+        bool used = std::any_of(n.branches().begin(), n.branches().end(),
+                                [&](const Branch& b) { return b.fan == f; });
+        if (!used) {
+            out.push_back({Level::warning, n.fan(f).name, "is not installed in any airway"});
+        }
+    }
+    auto degree = n.degrees();
+    for (std::size_t j = 0; j < degree.size(); ++j) {
+        if (degree[j] == 0) {
+            // The network cannot be solved with it, so this is more than a warning.
+            out.push_back({Level::problem, n.junction(j).name, "is not reached by any airway"});
+        }
+    }
+    const auto& branches = n.branches();
+    for (std::size_t i = 0; i < branches.size(); ++i) {
+        const auto& b = branches[i];
+        if (b.resistance == 0 && !b.fan) {
+            out.push_back({Level::problem, b.id,
+                           "has no resistance and no fan, so it shorts out the airways beside it"});
+        }
+        for (std::size_t k = 0; k < i; ++k) {
+            const auto& a = branches[k];
+            bool same_ends =
+                (a.from == b.from && a.to == b.to) || (a.from == b.to && a.to == b.from);
+            if (same_ends && a.resistance == b.resistance && !a.fan && !b.fan) {
+                out.push_back({Level::note, b.id,
+                               std::format("joins the same junctions as {} with the same "
+                                           "resistance; is it entered twice?",
+                                           a.id)});
+            }
+        }
+    }
+    std::stable_sort(out.begin(), out.end(), [](const Finding& a, const Finding& b) {
+        return static_cast<int>(a.level) > static_cast<int>(b.level);
+    });
+    return out;
+}
+
 const char* level_name(Finding::Level level) {
     switch (level) {
         case Level::note:

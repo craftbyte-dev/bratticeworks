@@ -37,6 +37,17 @@ struct Finding {
 std::vector<Finding> check(const Network& network, const Solution& solution,
                            const CheckLimits& limits = {});
 
+/// Looks over a network before it is solved for what reads correctly but is likely a mistake:
+///
+/// - fans defined but installed in no airway
+/// - junctions no airway reaches
+/// - airways with no resistance and no fan, which short out whatever they run beside
+/// - two airways between the same junctions with the same resistance, often an airway entered
+///   twice
+///
+/// Problems come first, then warnings, then notes.
+std::vector<Finding> lint(const Network& network);
+
 /// "note", "warning" or "problem".
 const char* level_name(Finding::Level level);
 

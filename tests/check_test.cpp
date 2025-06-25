@@ -126,3 +126,27 @@ TEST_CASE("levels have names", "[check]") {
     CHECK(std::string(bw::level_name(Finding::Level::warning)) == "warning");
     CHECK(std::string(bw::level_name(Finding::Level::problem)) == "problem");
 }
+
+TEST_CASE("a tidy network has nothing to lint", "[check]") {
+    CHECK(bw::lint(single_loop(0.01, 0.03, 0.01)).empty());
+}
+
+TEST_CASE("lint finds what reads correctly but looks wrong", "[check]") {
+    auto n = single_loop(0.01, 0.03, 0.01);
+    n.add_fan(support::main_fan("spare"));
+    n.add_junction({"LOST", -500, false});
+    n.add_branch(edge("short", 2, 3, 0.0));
+    n.add_branch(edge("twice", 3, 2, 0.03));
+    auto f = bw::lint(n);
+    REQUIRE(about(f, "spare"));
+    CHECK(about(f, "spare")->message == "is not installed in any airway");
+    REQUIRE(about(f, "LOST"));
+    CHECK(about(f, "LOST")->message == "is not reached by any airway");
+    CHECK(about(f, "LOST")->level == Finding::Level::problem);
+    REQUIRE(about(f, "short"));
+    CHECK(about(f, "short")->level == Finding::Level::problem);
+    REQUIRE(about(f, "twice"));
+    CHECK(about(f, "twice")->level == Finding::Level::note);
+    CHECK_THAT(about(f, "twice")->message, ContainsSubstring("same junctions as workings"));
+    CHECK(f.front().level == Finding::Level::problem);
+}

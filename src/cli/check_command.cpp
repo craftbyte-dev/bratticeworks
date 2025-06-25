@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <format>
 
 #include "bratticeworks/check.hpp"
@@ -14,7 +15,17 @@ int check_command(Args& args, Streams& io) {
     }
     auto files = args.finish(1, 1);
     auto n = load_network(files[0], io);
-    auto findings = check(n, solved(n), limits);
+    auto findings = lint(n);
+    bool unsolvable = std::any_of(findings.begin(), findings.end(), [](const Finding& f) {
+        return f.level == Finding::Level::problem;
+    });
+    if (!unsolvable) {
+        auto after = check(n, solved(n), limits);
+        findings.insert(findings.end(), after.begin(), after.end());
+        std::stable_sort(findings.begin(), findings.end(), [](const Finding& a, const Finding& b) {
+            return static_cast<int>(a.level) > static_cast<int>(b.level);
+        });
+    }
     if (findings.empty()) {
         io.out << "nothing to report\n";
         return 0;

@@ -180,3 +180,18 @@ TEST_CASE("solve can use Newton's method", "[cli]") {
     // The same tables, reached in a different number of passes.
     CHECK(hc.out.substr(hc.out.find("\n\n")) == nr.out.substr(nr.out.find("\n\n")));
 }
+
+TEST_CASE("check lints the network before solving it", "[cli]") {
+    std::string text = two_districts;
+    text += "short PB RET r=0\n";
+    auto r = run({"check", "--max-velocity", "8", "-"}, text);
+    CHECK(r.status == 3);
+    CHECK_THAT(r.out, StartsWith("problem: short has no resistance and no fan"));
+    // With a problem like that the network is not solved, so nothing about velocities follows.
+    CHECK_THAT(r.out, !ContainsSubstring("m/s"));
+    std::string spare = two_districts;
+    spare += "[fan spare]\ndegree = 1\n50 1000\n100 500\n";
+    auto s = run({"check", "--max-velocity", "8", "-"}, spare);
+    CHECK(s.status == 3);
+    CHECK(s.out == "warning: spare is not installed in any airway\n");
+}

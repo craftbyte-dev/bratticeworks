@@ -39,13 +39,15 @@ constexpr std::array<Command, 15> commands{{
      "and by the junctions at their ends; legs across a fan are left out.\n\n"
      "  --write FILE   write the calibrated network as a network file\n",
      calibrate_command},
-    {"check", "look over a solved network for trouble",
+    {"check", "look over a network and its solution for trouble",
      "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] NETWORK",
-     "Solves the network and reports airways too slow or too fast, airways that carry almost\n"
-     "nothing or run backwards, dead ends, fans stalled or off their curves, fixed quantities\n"
-     "that need a booster, and air recirculating round a loop that never reaches the surface.\n"
-     "Exits with 3 when there is a warning or a problem and 1 when the network cannot be\n"
-     "read or solved.\n\n"
+     "Looks over the network for fans installed nowhere, junctions nothing reaches, airways\n"
+     "with no resistance and airways entered twice. Unless one of those makes the network\n"
+     "meaningless to solve, solves it and reports airways too slow or too fast, airways that\n"
+     "carry almost nothing or run backwards, dead ends, fans stalled or off their curves, fixed\n"
+     "quantities that need a booster, and air recirculating round a loop that never reaches\n"
+     "the surface. Exits with 3 when there is a warning or a problem and 1 when the network\n"
+     "cannot be read or solved.\n\n"
      "  --min-velocity M/S   slowest air allowed where an airway's area is known; 0.25\n"
      "  --max-velocity M/S   fastest air allowed; 6\n",
      check_command},
