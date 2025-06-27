@@ -177,3 +177,13 @@ TEST_CASE("calibrate reads one of its files at most from standard input", "[cli]
     CHECK_THAT(r.err, ContainsSubstring("only one of the network and the survey"));
     CHECK(run({"calibrate", "-"}, two_districts).status == 2);
 }
+
+TEST_CASE("survey writes JSON", "[cli]") {
+    auto r = run({"survey", "--json", "-"}, survey_sheet);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("{\n  \"name\": \"East side\",\n  \"date\": \"2025-04-12\","));
+    CHECK_THAT(r.out, ContainsSubstring("\"airway\": \"E1\""));
+    CHECK_THAT(r.out, ContainsSubstring("\"friction_factor\": null"));
+    CHECK_THAT(r.out, ContainsSubstring("\"station\": \"S2\""));
+    CHECK(run({"survey", "--csv", "-"}, survey_sheet).status == 2);
+}

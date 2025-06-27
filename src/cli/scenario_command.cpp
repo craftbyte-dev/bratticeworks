@@ -1,9 +1,11 @@
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <vector>
 
 #include "bratticeworks/check.hpp"
 #include "bratticeworks/error.hpp"
+#include "bratticeworks/json.hpp"
 #include "bratticeworks/lines.hpp"
 #include "bratticeworks/results.hpp"
 #include "bratticeworks/scenario.hpp"
@@ -67,10 +69,56 @@ void print_fans(const Network& before, const Solution& s0, const Network& after,
     t.print(out);
 }
 
+void write_json(const Network& before, const Solution& s0, const Network& after, const Solution& s1,
+                std::ostream& out) {
+    JsonWriter w(out);
+    w.begin_object().field("network", before.name);
+    w.key("airways").begin_array();
+    for (const auto& d : scenario::compare(s0, s1)) {
+        w.begin_object()
+            .field("id", id_of(before, d.branch))
+            .field("before", d.before)
+            .field("after", d.after)
+            .field("relative", d.relative())
+            .field("reversed", d.reversed())
+            .end_object();
+    }
+    w.end_array();
+    w.key("fans").begin_array();
+    auto d1 = fan_duties(after, s1);
+    for (const auto& d : fan_duties(before, s0)) {
+        w.begin_object().field("name", before.fan(d.fan).name).field("before", d.quantity);
+        w.key("after");
+        auto now =
+            std::find_if(d1.begin(), d1.end(), [&](const FanDuty& e) { return e.fan == d.fan; });
+        if (now == d1.end()) {
+            w.null();
+        } else {
+            w.value(now->quantity);
+        }
+        w.end_object();
+    }
+    w.end_array();
+    w.key("findings").begin_array();
+    for (const auto& f : check(after, s1)) {
+        w.begin_object()
+            .field("level", level_name(f.level))
+            .field("subject", f.subject)
+            .field("message", f.message)
+            .end_object();
+    }
+    w.end_array().end_object();
+    w.finish();
+}
+
 }  // namespace
 
 int scenario_command(Args& args, Streams& io) {
     bool all = args.flag("all");
+    auto format = take_format(args);
+    if (format == Format::csv) {
+        throw UsageError("--csv is not offered here");
+    }
     double threshold = args.number("threshold").value_or(5.0);
     auto changes = changes_from(args);
     auto files = args.finish(1, 1);
@@ -85,6 +133,10 @@ int scenario_command(Args& args, Streams& io) {
     auto frozen = scenario::freeze(network, base);
     auto changed = scenario::apply(frozen, changes);
     auto after = solved(changed);
+    if (format == Format::json) {
+        write_json(network, base, changed, after, io.out);
+        return 0;
+    }
 
     io.out << std::format("{} after {}, with the regulators left as set\n\n",
                           network.name.empty() ? "The network" : network.name,

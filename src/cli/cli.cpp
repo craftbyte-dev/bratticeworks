@@ -125,7 +125,7 @@ constexpr std::array<Command, 15> commands{{
      "  --velocity M/S   the air velocity along it\n",
      methane_command},
     {"scenario", "see where the air goes when something changes",
-     "bratticeworks scenario [--change CHANGE]... [--changes FILE] [--all] NETWORK",
+     "bratticeworks scenario [--change CHANGE]... [--changes FILE] [--all] [--json] NETWORK",
      "Solves the network, leaves every regulator at the opening it was set to, makes the\n"
      "changes and solves again. Prints the airways whose air moved, the fans before and after\n"
      "and anything the check finds in the new state, and exits with 3 when that is a problem.\n"
@@ -139,7 +139,9 @@ constexpr std::array<Command, 15> commands{{
      "  --change CHANGE       a change; may be given more than once\n"
      "  --changes FILE        a file of changes, one a line\n"
      "  --threshold PCT       the smallest change worth printing; 5 by default\n"
-     "  --all                 print every airway\n",
+     "  --all                 print every airway\n"
+     "  --json                write every airway before and after, the fans and the findings\n"
+     "                        as JSON\n",
      scenario_command},
     {"schematic", "draw the network as a Graphviz graph",
      "bratticeworks schematic [--unsolved] [--down] [--out FILE] NETWORK",
@@ -194,14 +196,15 @@ constexpr std::array<Command, 15> commands{{
      "                comma separated values\n",
      solve_command},
     {"survey", "reduce a pressure survey to resistances",
-     "bratticeworks survey [--airways] [--tolerance PCT] SURVEY",
+     "bratticeworks survey [--airways] [--tolerance PCT] [--json] SURVEY",
      "Reduces each leg of a gauge and tube or barometer survey to its resistance, at the\n"
      "density it was measured in and at standard density, and to the friction factor of the\n"
      "Atkinson equation where its length and section were measured. Then checks that the\n"
      "quantities balance at every station where legs meet, and exits with 3 when one is out\n"
      "by more than the tolerance.\n\n"
      "  --airways         print the legs as airway lines for a network file instead\n"
-     "  --tolerance PCT   how far a station may be out of balance; 5 percent by default\n",
+     "  --tolerance PCT   how far a station may be out of balance; 5 percent by default\n"
+     "  --json            write the legs and the balances as JSON\n",
      survey_command},
 }};
 

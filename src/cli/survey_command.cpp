@@ -1,6 +1,7 @@
 #include <cmath>
 #include <format>
 
+#include "bratticeworks/json.hpp"
 #include "bratticeworks/lines.hpp"
 #include "bratticeworks/survey.hpp"
 #include "bratticeworks/table.hpp"
@@ -10,6 +11,10 @@ namespace bw::cli {
 
 int survey_command(Args& args, Streams& io) {
     bool airways = args.flag("airways");
+    auto format = take_format(args);
+    if (format == Format::csv) {
+        throw UsageError("--csv is not offered here");
+    }
     double tolerance = args.number("tolerance").value_or(5.0);
     if (!(tolerance > 0)) {
         throw UsageError("--tolerance must be a positive percentage");
@@ -17,6 +22,39 @@ int survey_command(Args& args, Streams& io) {
     auto files = args.finish(1, 1);
     auto survey = read_survey(files[0] == "-" ? text::read_all(io.in) : text::read_file(files[0]));
     auto reduced = reduce(survey);
+    if (format == Format::json) {
+        JsonWriter w(io.out);
+        w.begin_object().field("name", survey.name).field("date", survey.date);
+        w.key("legs").begin_array();
+        for (const auto& r : reduced) {
+            const auto& l = survey.legs[r.leg];
+            w.begin_object()
+                .field("airway", l.airway)
+                .field("from", l.from)
+                .field("to", l.to)
+                .field("quantity", l.quantity)
+                .field("drop", l.frictional_drop)
+                .field("density", survey.density_of(l))
+                .field("resistance", r.resistance)
+                .field("standard_resistance", r.standard_resistance)
+                .field("friction_factor", r.friction_factor)
+                .field("velocity", r.velocity)
+                .end_object();
+        }
+        w.end_array();
+        w.key("balance").begin_array();
+        for (const auto& b : balance(survey)) {
+            w.begin_object()
+                .field("station", b.station)
+                .field("in", b.in)
+                .field("out", b.out)
+                .field("relative", b.relative())
+                .end_object();
+        }
+        w.end_array().end_object();
+        w.finish();
+        return 0;
+    }
     if (airways) {
         // Ready to paste into the [airways] section of a network file.
         for (const auto& r : reduced) {

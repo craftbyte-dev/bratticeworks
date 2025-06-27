@@ -195,3 +195,14 @@ TEST_CASE("check lints the network before solving it", "[cli]") {
     CHECK(s.status == 3);
     CHECK(s.out == "warning: spare is not installed in any airway\n");
 }
+
+TEST_CASE("scenario writes JSON", "[cli]") {
+    auto r = run({"scenario", "--json", "--change", "stop main", "-"}, two_districts);
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("{\n  \"network\": \"Holme Moss\",\n  \"airways\": ["));
+    CHECK_THAT(r.out, ContainsSubstring("\"id\": \"west\""));
+    CHECK_THAT(r.out, ContainsSubstring("\"after\": null"));
+    CHECK_THAT(r.out, ContainsSubstring("\"level\": \"warning\""));
+    CHECK(run({"scenario", "--csv", "--change", "stop main", "-"}, two_districts).status == 2);
+}
