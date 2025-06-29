@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <format>
+#include <utility>
 
 #include "bratticeworks/error.hpp"
 #include "bratticeworks/text.hpp"
@@ -83,12 +84,22 @@ Change parse(std::string_view s) {
             c.value = value(f[2], "stopping resistance");
         }
         c.kind = Change::Kind::close;
+    } else if (verb == "reverse") {
+        if (f.size() == 2) {
+            need(2, "reverse FAN [SHARE]");
+            c.value = default_reversal;
+        } else {
+            need(3, "reverse FAN [SHARE]");
+            c.value = value(f[2], "share of the forward quantity");
+        }
+        c.kind = Change::Kind::reverse;
     } else if (verb == "unfix") {
         need(2, "unfix AIRWAY");
         c.kind = Change::Kind::unfix;
     } else {
         throw InputError(std::format(
-            "unknown change '{}': use stop, speed, resistance, scale, close or unfix", f[0]));
+            "unknown change '{}': use stop, speed, resistance, scale, close, unfix or reverse",
+            f[0]));
     }
     return c;
 }
@@ -145,6 +156,26 @@ Network apply(const Network& network, const std::vector<Change>& changes) {
             case Change::Kind::unfix:
                 out.branch(airway(out, c.target)).fixed_quantity.reset();
                 break;
+            case Change::Kind::reverse: {
+                if (!(c.value > 0 && c.value <= 1)) {
+                    throw InputError(std::format(
+                        "a reversed fan gives a share of its forward air from 0 to 1, not {}",
+                        c.value));
+                }
+                auto f = fan(out, c.target);
+                auto where = installed(out, f);
+                if (!where) {
+                    throw InputError(
+                        std::format("fan '{}' is not installed, so cannot be reversed", c.target));
+                }
+                // The fan now blows the other way along its airway, with the quantity it gives
+                // cut as the fan laws would cut it by speed.
+                auto& b = out.branch(*where);
+                std::swap(b.from, b.to);
+                auto& fn = out.fan(f);
+                fn.curve = fn.curve.scaled(c.value, fn.curve.density());
+                break;
+            }
         }
     }
     return out;
@@ -161,6 +192,19 @@ bool Difference::reversed() const {
     // Air that has all but stopped has no direction to have reversed.
     constexpr double still = 1e-6;
     return (before > still && after < -still) || (before < -still && after > still);
+}
+
+std::vector<Difference> compare(const Network& before_network, const Solution& before,
+                                const Network& after_network, const Solution& after) {
+    auto out = compare(before, after);
+    for (auto& d : out) {
+        const auto& a = before_network.branch(d.branch);
+        const auto& b = after_network.branch(d.branch);
+        if (a.from == b.to && a.to == b.from) {
+            d.after = -d.after;
+        }
+    }
+    return out;
 }
 
 std::vector<Difference> compare(const Solution& before, const Solution& after) {

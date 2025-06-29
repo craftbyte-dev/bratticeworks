@@ -74,7 +74,7 @@ SURVEY FILES hold a pressure survey.
 CHANGES FILES list what-if changes for the scenario command, one a line:
 
   stop FAN | speed FAN RATIO | resistance AIRWAY R | scale AIRWAY FACTOR
-  close AIRWAY [R] | unfix AIRWAY
+  close AIRWAY [R] | unfix AIRWAY | reverse FAN [SHARE]
 )";
 }
 

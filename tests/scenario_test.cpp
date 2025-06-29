@@ -41,8 +41,11 @@ TEST_CASE("changes are read from text", "[scenario]") {
     CHECK(scenario::parse("close E5").value == scenario::default_stopping);
     CHECK(scenario::parse("close E5 800").value == 800.0);
     CHECK(scenario::parse("unfix E5").kind == Kind::unfix);
-    for (const char* bad : {"", "stop", "stop a b", "speed main", "speed main fast", "scale E5",
-                            "close", "close E5 1 2", "blast E5", "unfix"}) {
+    CHECK(scenario::parse("reverse main").value == scenario::default_reversal);
+    CHECK(scenario::parse("reverse main 0.5").value == 0.5);
+    for (const char* bad :
+         {"", "stop", "stop a b", "speed main", "speed main fast", "scale E5", "close",
+          "close E5 1 2", "blast E5", "unfix", "reverse", "reverse main 0.5 1"}) {
         INFO(bad);
         CHECK_THROWS_AS(scenario::parse(bad), bw::InputError);
     }
@@ -138,4 +141,25 @@ TEST_CASE("changes to what is not there are refused", "[scenario]") {
     CHECK_THROWS_AS(scenario::apply(n, {scenario::parse("resistance workings -1")}),
                     bw::InputError);
     CHECK_THROWS_AS(scenario::apply(n, {scenario::parse("scale workings -2")}), bw::InputError);
+}
+
+TEST_CASE("a reversed fan drives the air back the other way", "[scenario]") {
+    auto n = single_loop(0.01, 0.03, 0.01);
+    auto base = bw::solve(n);
+    auto reversed = scenario::apply(n, {scenario::parse("reverse main")});
+    CHECK(reversed.branch(2).from == n.branch(2).to);
+    auto after = bw::solve(reversed);
+    auto diff = scenario::compare(n, base, reversed, after);
+    // At six tenths of its speed against the same mine, the fan gives six tenths of the air.
+    for (const auto& d : diff) {
+        CHECK(d.reversed());
+        CHECK(d.after == Approx(-0.6 * d.before).epsilon(1e-6));
+    }
+    // Compared without the networks, the fan's own airway looks unchanged in direction.
+    CHECK(scenario::compare(base, after)[2].after > 0);
+    CHECK_THROWS_AS(scenario::apply(n, {scenario::parse("reverse main 1.5")}), bw::InputError);
+    auto spare = n;
+    spare.add_fan(support::main_fan("spare"));
+    CHECK_THROWS_WITH(scenario::apply(spare, {scenario::parse("reverse spare")}),
+                      ContainsSubstring("not installed"));
 }

@@ -22,6 +22,7 @@ struct Change {
         scale,       ///< multiply an airway's resistance
         close,       ///< build a stopping across an airway, of the resistance given
         unfix,       ///< free an airway's fixed quantity, leaving its regulator out
+        reverse,     ///< run a fan backwards, as for a fire in an intake
     };
     Kind kind = Kind::resistance;
     std::string target;
@@ -31,8 +32,12 @@ struct Change {
 /// The resistance of a well built stopping when none is given, N s^2/m^8.
 inline constexpr double default_stopping = 500.0;
 
+/// The share of its forward quantity an axial fan gives when run backwards, when none is given.
+inline constexpr double default_reversal = 0.6;
+
 /// Reads a change: "stop main", "speed main 0.85", "resistance E5 0.3", "scale E5 2", "close E5",
-/// "close E5 800" or "unfix E5". Throws bw::InputError for anything else.
+/// "close E5 800", "unfix E5", "reverse main" or "reverse main 0.55". Throws bw::InputError for
+/// anything else.
 Change parse(std::string_view text);
 
 /// The network with each fixed quantity turned into the regulator that held it in the solution:
@@ -58,5 +63,10 @@ struct Difference {
 
 /// The differences for every airway, in the order of the network.
 std::vector<Difference> compare(const Solution& before, const Solution& after);
+
+/// The same for networks whose airways may have been turned round, as reversing a fan does:
+/// quantities after are given along each airway's direction before.
+std::vector<Difference> compare(const Network& before_network, const Solution& before,
+                                const Network& after_network, const Solution& after);
 
 }  // namespace bw::scenario

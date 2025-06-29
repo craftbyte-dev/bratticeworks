@@ -206,3 +206,11 @@ TEST_CASE("scenario writes JSON", "[cli]") {
     CHECK_THAT(r.out, ContainsSubstring("\"level\": \"warning\""));
     CHECK(run({"scenario", "--csv", "--change", "stop main", "-"}, two_districts).status == 2);
 }
+
+TEST_CASE("scenario shows every airway reversed when the main fan is", "[cli]") {
+    auto r = run({"scenario", "--change", "reverse main", "-"}, two_districts);
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, ContainsSubstring("  down    215.79"));
+    CHECK_THAT(r.out, ContainsSubstring("reversed"));
+}

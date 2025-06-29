@@ -1,0 +1,4 @@
+# A fire on the belt in the north district: the main fan is reversed so that the smoke is
+# drawn back out through the upcast rather than carried to the longwall. The regulators stay
+# as they were; the reversed fan gives about six tenths of its forward air.
+reverse main

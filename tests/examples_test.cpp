@@ -73,7 +73,8 @@ TEST_CASE("the Beacon Hill scenarios read and run", "[examples]") {
     auto n = bw::read_network_file(path("beacon-hill/beacon-hill.ini"));
     auto base = bw::solve(n);
     auto frozen = bw::scenario::freeze(n, base);
-    for (const char* file : {"main-fan-stops.txt", "airlock-open.txt", "new-stoppings.txt"}) {
+    for (const char* file :
+         {"main-fan-stops.txt", "airlock-open.txt", "new-stoppings.txt", "reverse-main-fan.txt"}) {
         INFO(file);
         std::vector<bw::scenario::Change> changes;
         const std::string body =

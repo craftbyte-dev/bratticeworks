@@ -74,7 +74,7 @@ void write_json(const Network& before, const Solution& s0, const Network& after,
     JsonWriter w(out);
     w.begin_object().field("network", before.name);
     w.key("airways").begin_array();
-    for (const auto& d : scenario::compare(s0, s1)) {
+    for (const auto& d : scenario::compare(before, s0, after, s1)) {
         w.begin_object()
             .field("id", id_of(before, d.branch))
             .field("before", d.before)
@@ -149,7 +149,7 @@ int scenario_command(Args& args, Streams& io) {
         .column("%")
         .column("", Table::Align::left);
     std::size_t hidden = 0;
-    for (const auto& d : scenario::compare(base, after)) {
+    for (const auto& d : scenario::compare(network, base, changed, after)) {
         auto rel = d.relative();
         bool moved = d.reversed() || !rel || std::abs(*rel) * 100.0 >= threshold;
         if (!all && !moved) {
