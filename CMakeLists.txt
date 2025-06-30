@@ -72,6 +72,7 @@ add_library(bratticeworks_cli
   src/cli/file_formats.cpp
   src/cli/gas_commands.cpp
   src/cli/ladder_command.cpp
+  src/cli/mix_command.cpp
   src/cli/scenario_command.cpp
   src/cli/schematic_command.cpp
   src/cli/sensitivity_command.cpp

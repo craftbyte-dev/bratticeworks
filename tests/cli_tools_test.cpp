@@ -135,3 +135,15 @@ TEST_CASE("ladder prints the leakage along a pair of airways", "[cli]") {
                      "--stopping", "50", "--face", "0.05", "--quantity", "20"});
     CHECK_THAT(none.out, ContainsSubstring("100.0% reaches the face\n"));
 }
+
+TEST_CASE("mix works out the air where streams meet", "[cli]") {
+    auto r = run({"mix", "--stream", "30:10:7", "--stream", "10:30:25", "--pressure", "101000"});
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, ContainsSubstring("  40.00"));
+    CHECK_THAT(r.out, ContainsSubstring("\nthe mixed air is "));
+    CHECK(run({"mix", "--stream", "30:10:7"}).status == 2);
+    CHECK(run({"mix", "--stream", "30:10", "--stream", "10:30:25"}).status == 2);
+    CHECK(run({"mix", "--stream", "30:a:7", "--stream", "10:30:25"}).status == 2);
+    CHECK(run({"mix", "--stream", "30:10:12", "--stream", "10:30:25"}).status == 1);
+}

@@ -14,7 +14,7 @@ namespace bw::cli {
 
 namespace {
 
-constexpr std::array<Command, 15> commands{{
+constexpr std::array<Command, 16> commands{{
     {"air", "work out the state of the air from a psychrometer",
      "bratticeworks air --dry C [--wet C | --humidity PCT] [--pressure PA] [--depth M ...]",
      "Prints the humidity, moisture content, density and enthalpy of the air from a barometer\n"
@@ -124,6 +124,13 @@ constexpr std::array<Command, 15> commands{{
      "  --width M        the width of the roof the gas feeds into\n"
      "  --velocity M/S   the air velocity along it\n",
      methane_command},
+    {"mix", "work out the air where airstreams meet",
+     "bratticeworks mix --stream Q:DRY:WET --stream Q:DRY:WET... [--pressure PA]",
+     "Mixes airstreams as they meet at a junction, adding their dry air, moisture and heat by\n"
+     "mass, and prints the temperatures, moisture and density of the air that leaves.\n\n"
+     "  --stream Q:DRY:WET  a stream's quantity, dry bulb and wet bulb; give two or more\n"
+     "  --pressure PA       the barometric pressure at the junction; 101325 by default\n",
+     mix_command},
     {"scenario", "see where the air goes when something changes",
      "bratticeworks scenario [--change CHANGE]... [--changes FILE] [--all] [--json] NETWORK",
      "Solves the network, leaves every regulator at the opening it was set to, makes the\n"

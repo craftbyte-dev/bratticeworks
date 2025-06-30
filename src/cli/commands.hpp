@@ -26,6 +26,7 @@ int fan_command(Args& args, Streams& io);
 int fumes_command(Args& args, Streams& io);
 int ladder_command(Args& args, Streams& io);
 int methane_command(Args& args, Streams& io);
+int mix_command(Args& args, Streams& io);
 int scenario_command(Args& args, Streams& io);
 int schematic_command(Args& args, Streams& io);
 int sensitivity_command(Args& args, Streams& io);

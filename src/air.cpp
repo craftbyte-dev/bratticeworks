@@ -66,6 +66,50 @@ double enthalpy(double dry_bulb, double moisture_content) {
     return 1005.0 * dry_bulb + moisture_content * (2501000.0 + 1880.0 * dry_bulb);
 }
 
+double dry_bulb_from(double h, double x) {
+    // h = 1005 t + x (2501000 + 1880 t), solved for t.
+    return (h - x * 2501000.0) / (1005.0 + 1880.0 * x);
+}
+
+State mix(const std::vector<Stream>& streams) {
+    if (streams.empty()) {
+        throw InputError("there are no airstreams to mix");
+    }
+    double dry_mass = 0;
+    double water = 0;
+    double heat = 0;
+    for (const auto& s : streams) {
+        if (!(s.quantity > 0)) {
+            throw InputError(std::format("an airstream of {} m3/s brings no air", s.quantity));
+        }
+        // The mass of dry air in the stream: its density shared out by the moisture it carries.
+        double m = s.quantity * s.state.density / (1.0 + s.state.moisture_content);
+        dry_mass += m;
+        water += m * s.state.moisture_content;
+        heat += m * s.state.enthalpy;
+    }
+    double x = water / dry_mass;
+    double h = heat / dry_mass;
+    double p = streams.front().state.pressure;
+    double t = dry_bulb_from(h, x);
+    double e = x * p / (epsilon + x);
+    double saturated = saturation_pressure(t);
+    if (e > saturated) {
+        // Mixing two near saturated streams can supersaturate; the excess falls out as mist,
+        // which this simple balance leaves in the air.
+        e = saturated;
+    }
+    // The wet bulb that gives this vapour pressure, by bisection as in from_humidity.
+    double lo = t - 60.0;
+    double hi = t;
+    for (int i = 0; i < 100; ++i) {
+        double mid = 0.5 * (lo + hi);
+        double got = saturation_pressure(mid) - psychrometer_constant * p * (t - mid);
+        (got < e ? lo : hi) = mid;
+    }
+    return fill(p, t, 0.5 * (lo + hi), e);
+}
+
 State from_psychrometer(double pressure, double dry_bulb, double wet_bulb) {
     check_pressure(pressure);
     if (wet_bulb > dry_bulb) {

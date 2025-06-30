@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 /// Psychrometry of mine air: the state of the air in an airway from a barometer and a whirling or
 /// aspirated hygrometer, and the density that the pressure drops and fan duties depend on.
 ///
@@ -37,6 +39,21 @@ State from_psychrometer(double pressure, double dry_bulb, double wet_bulb);
 /// The state from a barometer reading, a dry bulb temperature and a relative humidity between 0
 /// and 1. The wet bulb is found by solving the psychrometer equation.
 State from_humidity(double pressure, double dry_bulb, double relative_humidity);
+
+/// One airstream arriving at a junction: its quantity and the state of its air.
+struct Stream {
+    double quantity = 0;  ///< m^3/s
+    State state;
+};
+
+/// The air leaving a junction where streams meet and mix: their dry air, moisture and enthalpy
+/// add by mass, and the mixture is at the first stream's pressure. The dry bulb is found from
+/// the mixed enthalpy and moisture content, and the wet bulb from those. Throws bw::InputError
+/// for no streams or a stream with no air.
+State mix(const std::vector<Stream>& streams);
+
+/// The dry bulb of air of a moisture content and specific enthalpy.
+double dry_bulb_from(double enthalpy, double moisture_content);
 
 /// The density of moist air, kg/m^3.
 double density(double pressure, double dry_bulb, double vapour_pressure);

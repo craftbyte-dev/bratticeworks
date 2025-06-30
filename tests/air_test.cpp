@@ -67,3 +67,40 @@ TEST_CASE("impossible readings are refused", "[air]") {
     CHECK_THROWS_AS(air::from_humidity(100000.0, 20.0, 1.5), bw::InputError);
     CHECK_THROWS_AS(air::from_humidity(100000.0, 20.0, -0.1), bw::InputError);
 }
+
+TEST_CASE("the dry bulb comes back from enthalpy and moisture", "[air]") {
+    auto s = air::from_psychrometer(100000.0, 27.0, 21.0);
+    CHECK(air::dry_bulb_from(s.enthalpy, s.moisture_content) == Approx(27.0).margin(1e-9));
+}
+
+TEST_CASE("airstreams mix by mass", "[air]") {
+    auto cold = air::from_psychrometer(101000.0, 10.0, 7.0);
+    auto warm = air::from_psychrometer(101000.0, 30.0, 25.0);
+    // Equal streams of the same air give that air back.
+    auto same = air::mix({{20.0, cold}, {20.0, cold}});
+    CHECK(same.dry_bulb == Approx(10.0).margin(1e-6));
+    CHECK(same.wet_bulb == Approx(7.0).margin(1e-4));
+    CHECK(same.moisture_content == Approx(cold.moisture_content));
+    // Unequal streams land nearer the larger one.
+    auto m = air::mix({{30.0, cold}, {10.0, warm}});
+    CHECK(m.dry_bulb > 10.0);
+    CHECK(m.dry_bulb < 20.0);
+    CHECK(m.moisture_content > cold.moisture_content);
+    CHECK(m.moisture_content < warm.moisture_content);
+    CHECK(m.wet_bulb <= m.dry_bulb);
+    // Enthalpy is conserved: the mixture holds what the streams brought.
+    double mc = 30.0 * cold.density / (1 + cold.moisture_content);
+    double mw = 10.0 * warm.density / (1 + warm.moisture_content);
+    CHECK(m.enthalpy == Approx((mc * cold.enthalpy + mw * warm.enthalpy) / (mc + mw)));
+}
+
+TEST_CASE("mixing needs air to mix", "[air]") {
+    auto a = air::from_psychrometer(101000.0, 10.0, 7.0);
+    CHECK_THROWS_AS(air::mix({}), bw::InputError);
+    CHECK_THROWS_AS(air::mix({{0.0, a}}), bw::InputError);
+    // Two saturated streams far apart in temperature mix to a mist, held at saturation.
+    auto hot = air::from_psychrometer(101000.0, 40.0, 40.0);
+    auto chill = air::from_psychrometer(101000.0, 2.0, 2.0);
+    auto mist = air::mix({{10.0, hot}, {10.0, chill}});
+    CHECK(mist.relative_humidity == Approx(1.0));
+}
