@@ -14,7 +14,7 @@ namespace bw::cli {
 
 namespace {
 
-constexpr std::array<Command, 16> commands{{
+constexpr std::array<Command, 17> commands{{
     {"air", "work out the state of the air from a psychrometer",
      "bratticeworks air --dry C [--wet C | --humidity PCT] [--pressure PA] [--depth M ...]",
      "Prints the humidity, moisture content, density and enthalpy of the air from a barometer\n"
@@ -203,6 +203,11 @@ constexpr std::array<Command, 16> commands{{
      "  --csv         write the airway table, or with --junctions the junction table, as\n"
      "                comma separated values\n",
      solve_command},
+    {"summary", "sum up a solved network on one page", "bratticeworks summary NETWORK",
+     "Solves the network and prints its size, the air taken in from the surface, the power\n"
+     "the fans give the air and where it goes, in the airways and at the regulators, and for\n"
+     "a mine with one main fan its resistance and equivalent orifice.\n",
+     summary_command},
     {"survey", "reduce a pressure survey to resistances",
      "bratticeworks survey [--airways] [--tolerance PCT] [--json] SURVEY",
      "Reduces each leg of a gauge and tube or barometer survey to its resistance, at the\n"

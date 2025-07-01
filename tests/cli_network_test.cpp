@@ -214,3 +214,14 @@ TEST_CASE("scenario shows every airway reversed when the main fan is", "[cli]") 
     CHECK_THAT(r.out, ContainsSubstring("  down    215.79"));
     CHECK_THAT(r.out, ContainsSubstring("reversed"));
 }
+
+TEST_CASE("summary sums up the network", "[cli]") {
+    auto r = run({"summary", "-"}, two_districts);
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out,
+               StartsWith("Holme Moss\n  airways                       4, 0 m long where known\n"));
+    CHECK_THAT(r.out, ContainsSubstring("  intake from the surface       215.79 m3/s\n"));
+    CHECK_THAT(r.out, ContainsSubstring("at 1 regulator\n"));
+    CHECK_THAT(r.out, ContainsSubstring("  equivalent orifice            "));
+}

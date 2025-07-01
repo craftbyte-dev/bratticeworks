@@ -32,6 +32,7 @@ int schematic_command(Args& args, Streams& io);
 int sensitivity_command(Args& args, Streams& io);
 int size_command(Args& args, Streams& io);
 int solve_command(Args& args, Streams& io);
+int summary_command(Args& args, Streams& io);
 int survey_command(Args& args, Streams& io);
 
 }  // namespace bw::cli

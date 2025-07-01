@@ -43,6 +43,7 @@ add_library(bratticeworks_core
   src/sensitivity.cpp
   src/shock.cpp
   src/solver.cpp
+  src/summary.cpp
   src/survey.cpp
   src/table.cpp
   src/text.cpp
@@ -78,6 +79,7 @@ add_library(bratticeworks_cli
   src/cli/sensitivity_command.cpp
   src/cli/size_command.cpp
   src/cli/solve_command.cpp
+  src/cli/summary_command.cpp
   src/cli/survey_command.cpp)
 add_library(bratticeworks::cli ALIAS bratticeworks_cli)
 target_link_libraries(bratticeworks_cli PUBLIC bratticeworks::core)
