@@ -117,3 +117,17 @@ TEST_CASE("tokens keep quoted values together", "[text]") {
     CHECK(text::tokens("   ").empty());
     CHECK_THROWS_AS(text::tokens(R"(note="never closed)"), bw::InputError);
 }
+
+TEST_CASE("rows split at commas or at whitespace", "[text]") {
+    auto csv = text::row("40, 2640,280,");
+    REQUIRE(csv.size() == 3);
+    CHECK(csv[0] == "40");
+    CHECK(csv[1] == "2640");
+    CHECK(csv[2] == "280");
+    auto spaced = text::row("40   2640\t280");
+    REQUIRE(spaced.size() == 3);
+    CHECK(spaced[2] == "280");
+    // An empty value in the middle stays, so it can be refused as a missing figure.
+    CHECK(text::row("40,,280").size() == 3);
+    CHECK(text::row("").empty());
+}

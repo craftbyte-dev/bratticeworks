@@ -146,7 +146,7 @@ void fan_line(FanDraft& fan, Scale& scale, std::string_view line, bool own_units
     if (!fan.file.empty()) {
         throw InputError("a fan takes its points from a file or lists them, not both");
     }
-    auto f = text::fields(line);
+    auto f = text::row(line);
     if (f.size() < 2 || f.size() > 3) {
         throw InputError("a fan point is a quantity, a pressure and optionally a power");
     }

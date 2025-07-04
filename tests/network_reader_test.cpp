@@ -287,3 +287,34 @@ TEST_CASE("fan curve files that cannot be used are reported", "[reader]") {
     CHECK_THROWS_WITH(bw::read_fan_curve("file = other.txt\n"),
                       ContainsSubstring("unknown fan setting 'file'"));
 }
+
+TEST_CASE("fan points pasted from a spreadsheet read like any other", "[reader]") {
+    auto spaced = bw::read_fan_curve("degree = 2\n40 2640 280\n120 2960 440\n200 2000 600\n");
+    auto pasted = bw::read_fan_curve("degree = 2\n40,2640,280\n120, 2960, 440\n200,2000,600,\n");
+    CHECK(pasted.pressure(150) == Approx(spaced.pressure(150)));
+    CHECK(pasted.power(150) == Approx(*spaced.power(150)));
+    CHECK_THROWS_WITH(bw::read_fan_curve("degree = 1\n40,,280\n120,2960\n"),
+                      ContainsSubstring("line 2: pressure '' is not a number"));
+}
+
+TEST_CASE("network files saved on Windows read the same", "[reader]") {
+    std::string unix_text = small_mine;
+    std::string windows = "\xEF\xBB\xBF";
+    for (char c : unix_text) {
+        if (c == '\n') {
+            windows += "\r\n";
+        } else {
+            windows += c;
+        }
+    }
+    auto a = bw::read_network(unix_text);
+    auto b = bw::read_network(windows);
+    REQUIRE(a.branches().size() == b.branches().size());
+    for (std::size_t i = 0; i < a.branches().size(); ++i) {
+        CHECK(a.branch(i).id == b.branch(i).id);
+        CHECK(a.branch(i).resistance == b.branch(i).resistance);
+        CHECK(a.branch(i).note == b.branch(i).note);
+    }
+    CHECK(b.junction(0).name == "DC-TOP");
+    CHECK(b.name == "Little Pit");
+}

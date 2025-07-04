@@ -5,7 +5,8 @@ namespace bw::cli {
 std::string_view file_formats() {
     return R"(bratticeworks reads four kinds of file. In all of them a # starts a comment, blank
 lines are ignored, and files saved on Windows, with or without a byte order mark, read the
-same as any other.
+same as any other. Rows of figures, such as fan points and barometer stations, may be
+separated by commas as well as spaces, so they can be pasted from a spreadsheet.
 
 NETWORK FILES are in sections, which may come in any order.
 

@@ -234,3 +234,16 @@ BACK D  C  drop=5 quantity=-49
     bw::StationBalance still{"X", 0, 0};
     CHECK(still.relative() == 0.0);
 }
+
+TEST_CASE("stations and base readings can be pasted with commas", "[survey]") {
+    auto s = bw::read_survey(
+        "[base]\r\n09:00,98210\r\n12:00, 98150\r\n[stations]\r\n"
+        "S1,-398,104640,18.5,15.0,10:30\r\nS2,-402,104550\r\n[legs]\r\n"
+        "E1 S1 S2 quantity=40\r\n");
+    REQUIRE(s.stations.size() == 2);
+    CHECK(s.station("S1")->wet == 15.0);
+    CHECK(s.station("S1")->minutes == 630.0);
+    CHECK(s.base[1].pressure == 98150.0);
+    CHECK(s.legs[0].frictional_drop ==
+          Approx(s.barometer_drop(*s.station("S1"), *s.station("S2"))));
+}

@@ -60,6 +60,17 @@ std::vector<std::string_view> fields(std::string_view s) {
     return out;
 }
 
+std::vector<std::string_view> row(std::string_view s) {
+    if (s.find(',') == std::string_view::npos) {
+        return fields(s);
+    }
+    auto out = split(s, ',');
+    if (!out.empty() && out.back().empty()) {
+        out.pop_back();
+    }
+    return out;
+}
+
 std::vector<std::string_view> split(std::string_view s, char separator) {
     std::vector<std::string_view> out;
     if (trim(s).empty()) {

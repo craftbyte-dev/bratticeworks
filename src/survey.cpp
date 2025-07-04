@@ -72,7 +72,7 @@ void setting(Survey& survey, std::string_view line) {
 }
 
 Station station_line(std::string_view line) {
-    auto f = text::fields(line);
+    auto f = text::row(line);
     if (f.size() < 3 || f.size() > 6) {
         throw InputError(
             "a station is a name, an elevation, a pressure and optionally the dry "
@@ -99,7 +99,7 @@ Station station_line(std::string_view line) {
 }
 
 BaseReading base_line(std::string_view line) {
-    auto f = text::fields(line);
+    auto f = text::row(line);
     if (f.size() != 2) {
         throw InputError("a base reading is a time and a pressure");
     }

@@ -17,6 +17,10 @@ std::string_view strip_comment(std::string_view line);
 /// The whitespace separated fields of a line.
 std::vector<std::string_view> fields(std::string_view s);
 
+/// The values of a row of figures: split at commas when the row has any, as a row pasted from
+/// a spreadsheet does, and otherwise at runs of whitespace. A trailing comma adds no value.
+std::vector<std::string_view> row(std::string_view s);
+
 /// The pieces between separators, each trimmed. An empty input gives no pieces.
 std::vector<std::string_view> split(std::string_view s, char separator);
 
