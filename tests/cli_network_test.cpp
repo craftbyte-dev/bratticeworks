@@ -225,3 +225,24 @@ TEST_CASE("summary sums up the network", "[cli]") {
     CHECK_THAT(r.out, ContainsSubstring("at 1 regulator\n"));
     CHECK_THAT(r.out, ContainsSubstring("  equivalent orifice            "));
 }
+
+TEST_CASE("solve prints the meshes it worked round", "[cli]") {
+    auto r = run({"solve", "--meshes", "-"}, two_districts);
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, ContainsSubstring("\nmeshes\n"));
+    CHECK_THAT(r.out, ContainsSubstring("closed by east (fixed), out by 0.000 Pa\n"));
+    CHECK_THAT(r.out, ContainsSubstring("closed by up, out by 0.000 Pa\n"));
+    CHECK_THAT(r.out, ContainsSubstring("+east -west"));
+}
+
+TEST_CASE("check writes its findings as JSON", "[cli]") {
+    auto r = run({"check", "--json", "-"}, two_districts);
+    CHECK(r.status == 3);
+    CHECK_THAT(r.out, StartsWith("{\n  \"network\": \"Holme Moss\",\n  \"findings\": ["));
+    CHECK_THAT(r.out, ContainsSubstring("\"subject\": \"west\""));
+    auto clean = run({"check", "--json", "--max-velocity", "8", "-"}, two_districts);
+    CHECK(clean.status == 0);
+    CHECK_THAT(clean.out, ContainsSubstring("\"findings\": []"));
+    CHECK(run({"check", "--csv", "-"}, two_districts).status == 2);
+}

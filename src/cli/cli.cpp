@@ -40,7 +40,7 @@ constexpr std::array<Command, 17> commands{{
      "  --write FILE   write the calibrated network as a network file\n",
      calibrate_command},
     {"check", "look over a network and its solution for trouble",
-     "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] NETWORK",
+     "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] [--json] NETWORK",
      "Looks over the network for fans installed nowhere, junctions nothing reaches, airways\n"
      "with no resistance and airways entered twice. Unless one of those makes the network\n"
      "meaningless to solve, solves it and reports airways too slow or too fast, airways that\n"
@@ -49,7 +49,8 @@ constexpr std::array<Command, 17> commands{{
      "the surface. Exits with 3 when there is a warning or a problem and 1 when the network\n"
      "cannot be read or solved.\n\n"
      "  --min-velocity M/S   slowest air allowed where an airway's area is known; 0.25\n"
-     "  --max-velocity M/S   fastest air allowed; 6\n",
+     "  --max-velocity M/S   fastest air allowed; 6\n"
+     "  --json               write the findings as JSON\n",
      check_command},
     {"diesel", "work out the air a diesel fleet needs",
      "bratticeworks diesel [--per-kw M3/S] [--weighted] KW...",
@@ -188,7 +189,8 @@ constexpr std::array<Command, 17> commands{{
      "  --efficiency PCT   of the fans; 70 by default\n",
      size_command},
     {"solve", "work out how the air divides through a network",
-     "bratticeworks solve [--junctions] [--imperial] [--newton] [--json | --csv] NETWORK",
+     "bratticeworks solve [--junctions] [--meshes] [--imperial] [--newton] [--json | --csv] "
+     "NETWORK",
      "Distributes the air through every airway by the Hardy Cross method and prints each\n"
      "airway's quantity, velocity and pressure drop, the duty of every fan and the regulator\n"
      "each fixed quantity needs, with the opening to cut where the airway's section is known,\n"
@@ -196,6 +198,7 @@ constexpr std::array<Command, 17> commands{{
      "Where the air in the shafts differs in density from the outside air, the natural\n"
      "ventilation pressure around each mesh is printed as well.\n\n"
      "  --junctions   also print the pressure at each junction against the outside air\n"
+     "  --meshes      also print each mesh the solver worked round and how closely it balances\n"
      "  --imperial    print kcfm, fpm, inches of water, practical units, feet and hp\n"
      "  --newton      correct every mesh at once by Newton's method, which settles in a\n"
      "                few passes on a large network\n"

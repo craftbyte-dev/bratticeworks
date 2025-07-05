@@ -141,6 +141,28 @@ void print_natural(const Network& n, const Solution& s, std::ostream& out, const
     }
 }
 
+/// Each mesh the solver worked round: the airways in order, which way each is walked, and how
+/// closely its pressures balance.
+void print_meshes(const Network& n, const Solution& s, std::ostream& out, const Display& u) {
+    out << "\nmeshes\n";
+    for (std::size_t i = 0; i < s.meshes.size(); ++i) {
+        const auto& m = s.meshes[i];
+        double residual = 0;
+        std::string walk;
+        for (const auto& mb : m.branches) {
+            // A regulator takes up pressure as the airway's own resistance does.
+            residual += mb.sign * (s.pressure_drop[mb.branch] + s.regulator_pressure[mb.branch] -
+                                   s.fan_pressure[mb.branch] - s.natural_pressure[mb.branch]);
+            walk += (walk.empty() ? "" : " ") + std::string(mb.sign > 0 ? "+" : "-") +
+                    n.branch(mb.branch).id;
+        }
+        out << std::format("  {:>3}  closed by {}{}, out by {} {}\n", i + 1, id_of(n, m.chord),
+                           n.branch(m.chord).fixed_quantity ? " (fixed)" : "",
+                           u.p(std::abs(residual), 3), u.pressure_unit());
+        out << "       " << walk << '\n';
+    }
+}
+
 Table junction_table(const Network& n, const Solution& s, const Display& u = {}) {
     auto p = junction_pressures(n, s);
     Table t;
@@ -229,6 +251,7 @@ void write_json(const Network& n, const Solution& s, std::ostream& out) {
 
 int solve_command(Args& args, Streams& io) {
     bool junctions = args.flag("junctions");
+    bool meshes = args.flag("meshes");
     SolveOptions options;
     if (args.flag("newton")) {
         options.method = Method::newton;
@@ -267,6 +290,9 @@ int solve_command(Args& args, Streams& io) {
     if (junctions) {
         io.out << "\njunctions\n";
         junction_table(n, s, display).print(io.out);
+    }
+    if (meshes) {
+        print_meshes(n, s, io.out, display);
     }
     return 0;
 }
