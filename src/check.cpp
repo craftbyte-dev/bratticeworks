@@ -190,14 +190,17 @@ std::vector<Finding> check(const Network& n, const Solution& s, const CheckLimit
         }
         if (auto v = velocity(n, s, i)) {
             double speed = std::abs(*v);
-            if (speed < limits.min_velocity) {
+            // An airway's own limits, from the network file, come before the usual ones.
+            double lowest = b.min_velocity.value_or(limits.min_velocity);
+            double highest = b.max_velocity.value_or(limits.max_velocity);
+            if (speed < lowest) {
                 out.push_back({Level::warning, b.id,
                                std::format("air moves at {:.2f} m/s, below the {:.2f} m/s limit",
-                                           speed, limits.min_velocity)});
-            } else if (speed > limits.max_velocity) {
+                                           speed, lowest)});
+            } else if (speed > highest) {
                 out.push_back({Level::warning, b.id,
                                std::format("air moves at {:.2f} m/s, above the {:.2f} m/s limit",
-                                           speed, limits.max_velocity)});
+                                           speed, highest)});
             }
         }
         if (b.fixed_quantity && s.regulator_pressure[i] < 0) {

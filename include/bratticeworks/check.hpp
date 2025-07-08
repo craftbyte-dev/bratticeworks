@@ -25,7 +25,8 @@ struct Finding {
 
 /// Looks over a solved network for:
 ///
-/// - air moving slower or faster than the limits, where the airway's area is known
+/// - air moving slower or faster than the limits, where the airway's area is known; an airway's
+///   own limits, as a shaft or a belt road may have, take the place of the usual ones
 /// - airways carrying almost nothing, and airways running backwards to how they were drawn
 /// - junctions only one airway reaches, which no air can pass through
 /// - fans running stalled or off the end of their curves

@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
+#include "bratticeworks/error.hpp"
 #include "support.hpp"
 
 using bw::Finding;
@@ -149,4 +150,32 @@ TEST_CASE("lint finds what reads correctly but looks wrong", "[check]") {
     CHECK(about(f, "twice")->level == Finding::Level::note);
     CHECK_THAT(about(f, "twice")->message, ContainsSubstring("same junctions as workings"));
     CHECK(f.front().level == Finding::Level::problem);
+}
+
+TEST_CASE("an airway's own velocity limits take the place of the usual ones", "[check]") {
+    auto n = single_loop(0.01, 0.03, 0.01);
+    n.branch(0).area = 20.0;  // 10 m/s, allowed in a shaft
+    n.branch(0).max_velocity = 12.0;
+    n.branch(1).area = 50.0;  // 4 m/s, too fast for a belt road
+    n.branch(1).max_velocity = 3.5;
+    auto f = bw::check(n, bw::solve(n));
+    CHECK_FALSE(about(f, "downcast"));
+    REQUIRE(about(f, "workings"));
+    CHECK_THAT(about(f, "workings")->message, ContainsSubstring("above the 3.50 m/s limit"));
+    n.branch(1).max_velocity.reset();
+    n.branch(1).min_velocity = 4.5;
+    auto g = bw::check(n, bw::solve(n));
+    REQUIRE(about(g, "workings"));
+    CHECK_THAT(about(g, "workings")->message, ContainsSubstring("below the 4.50 m/s limit"));
+}
+
+TEST_CASE("velocity limits must leave room for the air", "[check]") {
+    auto n = single_loop(0.01, 0.03, 0.01);
+    auto b = edge("x", 2, 3, 0.1);
+    b.min_velocity = 5.0;
+    b.max_velocity = 4.0;
+    CHECK_THROWS_AS(n.add_branch(b), bw::InputError);
+    b.min_velocity = -1.0;
+    b.max_velocity.reset();
+    CHECK_THROWS_AS(n.add_branch(b), bw::InputError);
 }

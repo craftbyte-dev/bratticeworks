@@ -318,3 +318,16 @@ TEST_CASE("network files saved on Windows read the same", "[reader]") {
     CHECK(b.junction(0).name == "DC-TOP");
     CHECK(b.name == "Little Pit");
 }
+
+TEST_CASE("velocity limits are read with the airway", "[reader]") {
+    auto n =
+        bw::read_network("[junctions]\nA 0 surface\nB -5\n[airways]\n1 A B r=1 vmin=0.5 vmax=4\n");
+    CHECK(n.branch(0).min_velocity == 0.5);
+    CHECK(n.branch(0).max_velocity == 4.0);
+    CHECK_THROWS_WITH(
+        bw::read_network("[junctions]\nA 0 surface\nB -5\n[airways]\n1 A B r=1 vmax=0\n"),
+        ContainsSubstring("velocity limit must be positive"));
+    CHECK_THROWS_WITH(
+        bw::read_network("[junctions]\nA 0 surface\nB -5\n[airways]\n1 A B r=1 vmin=5 vmax=4\n"),
+        ContainsSubstring("leave no room"));
+}

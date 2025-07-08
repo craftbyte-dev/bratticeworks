@@ -73,6 +73,12 @@ void write_network(const Network& n, std::ostream& out) {
         if (b.density) {
             out << " density=" << exact(*b.density);
         }
+        if (b.min_velocity) {
+            out << " vmin=" << exact(*b.min_velocity);
+        }
+        if (b.max_velocity) {
+            out << " vmax=" << exact(*b.max_velocity);
+        }
         if (!b.note.empty()) {
             out << " note=" << quoted(b.note);
         }

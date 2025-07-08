@@ -38,6 +38,7 @@ NETWORK FILES are in sections, which may come in any order.
     fan=main             the fan in the airway, blowing from -> to
     fixed=25             a quantity a regulator holds, m3/s
     density=1.13         the density of the air in the airway, for natural ventilation
+    vmin=0.5 vmax=4      the slowest and fastest air allowed here, for check
     note="belt road"     printed beside the airway
 
   An airway's resistance is its r, plus the Atkinson resistance of k, l and section at the

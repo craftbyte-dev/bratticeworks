@@ -29,6 +29,8 @@ struct Branch {
     std::optional<double> fixed_quantity;  ///< m^3/s a regulator or booster must hold
     std::optional<std::size_t> fan;        ///< the fan installed in it, blowing from -> to
     std::optional<double> density;         ///< kg/m^3 of the air in it, when not the mine's
+    std::optional<double> min_velocity;    ///< m/s the air must reach here, when not the usual
+    std::optional<double> max_velocity;    ///< m/s the air may reach here, when not the usual
     std::string note;
 };
 

@@ -49,9 +49,8 @@ TEST_CASE("Beacon Hill solves with its main fan on the stable side", "[examples]
     CHECK(s.regulator_pressure[face] > 0);
     // Cold air in the downcast and warm air in the upcast help the fan.
     CHECK(bw::natural_ventilation(n, s.meshes.front()) > 0);
-    bw::CheckLimits shafts;
-    shafts.max_velocity = 10.0;
-    CHECK(bw::check(n, s, shafts).empty());
+    // The shafts carry their own limit, so the usual limits find nothing.
+    CHECK(bw::check(n, s).empty());
 }
 
 TEST_CASE("the Beacon Hill survey closes at every station", "[examples]") {

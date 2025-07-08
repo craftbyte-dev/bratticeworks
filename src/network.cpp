@@ -62,6 +62,10 @@ std::size_t Network::add_branch(Branch b) {
     if (b.area && !(*b.area > 0)) {
         throw InputError(std::format("airway '{}' has an area of {}", b.id, *b.area));
     }
+    if ((b.min_velocity && !(*b.min_velocity >= 0)) || (b.max_velocity && !(*b.max_velocity > 0)) ||
+        (b.min_velocity && b.max_velocity && *b.min_velocity >= *b.max_velocity)) {
+        throw InputError(std::format("airway '{}' has velocity limits that leave no room", b.id));
+    }
     if (b.density && !(*b.density > 0)) {
         throw InputError(std::format("airway '{}' has an air density of {}", b.id, *b.density));
     }

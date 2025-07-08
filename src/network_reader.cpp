@@ -215,6 +215,10 @@ void airway_line(Network& n, const Scale& scale, const std::vector<std::string>&
             b.fixed_quantity = scale.quantity(positive(value, "fixed quantity"));
         } else if (key == "density") {
             b.density = scale.density(positive(value, "density"));
+        } else if (key == "vmin") {
+            b.min_velocity = scale.length(number(value, "velocity limit"));
+        } else if (key == "vmax") {
+            b.max_velocity = scale.length(positive(value, "velocity limit"));
         } else if (key == "note") {
             b.note = std::string(value);
         } else {

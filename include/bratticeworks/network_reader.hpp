@@ -29,6 +29,7 @@ namespace bw {
 ///     fan=main              the fan installed in the airway
 ///     fixed=25              a quantity, m^3/s, a regulator in the airway holds
 ///     density=1.16          the density of the air in the airway, for natural ventilation
+///     vmin=0.5 vmax=4       the slowest and fastest air allowed here, m/s (ft/s in imperial)
 ///     note="past the sump"  anything worth printing beside the airway
 ///
 /// An airway's resistance is the sum of its r, its Atkinson resistance from k, l and section at

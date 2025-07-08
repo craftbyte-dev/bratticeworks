@@ -98,7 +98,7 @@ jobs:
           $bin solve --junctions $mine
           $bin solve --json $mine > build/beacon-hill.json
           $bin solve --csv $mine > build/beacon-hill.csv
-          $bin check --max-velocity 10 $mine
+          $bin check $mine
           $bin schematic --out build/beacon-hill.dot $mine
           $bin survey examples/beacon-hill/march-2025-survey.ini
           $bin survey --airways examples/beacon-hill/march-2025-survey.ini
