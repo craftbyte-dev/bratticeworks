@@ -33,6 +33,7 @@ add_executable(bratticeworks_tests
   network_writer_test.cpp
   numeric_test.cpp
   properties_test.cpp
+  readme_test.cpp
   regulator_test.cpp
   results_test.cpp
   scenario_test.cpp
