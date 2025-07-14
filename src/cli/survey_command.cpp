@@ -24,7 +24,10 @@ int survey_command(Args& args, Streams& io) {
     auto reduced = reduce(survey);
     if (format == Format::json) {
         JsonWriter w(io.out);
-        w.begin_object().field("name", survey.name).field("date", survey.date);
+        w.begin_object()
+            .field("generator", generator())
+            .field("name", survey.name)
+            .field("date", survey.date);
         w.key("legs").begin_array();
         for (const auto& r : reduced) {
             const auto& l = survey.legs[r.leg];

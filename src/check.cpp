@@ -229,6 +229,11 @@ std::vector<Finding> check(const Network& n, const Solution& s, const CheckLimit
                            std::format("runs at {:.2f} m3/s, beyond the points its curve was "
                                        "fitted to",
                                        d.quantity)});
+        } else if (d.efficiency && *d.efficiency < limits.min_efficiency) {
+            out.push_back({Level::warning, name,
+                           std::format("runs at {:.0f}% efficiency, below the {:.0f}% expected; "
+                                       "a new blade angle or speed would save power",
+                                       *d.efficiency * 100.0, limits.min_efficiency * 100.0)});
         }
     }
     recirculation(n, s, limits, out);

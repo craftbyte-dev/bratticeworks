@@ -53,4 +53,8 @@ std::string percent(const std::optional<double>& e);
 /// A section as the "area A per P" a network file reads.
 std::string section_text(const airway::Section& s);
 
+/// "bratticeworks 0.2.0", which every JSON document carries so that a file found later says
+/// what wrote it.
+std::string generator();
+
 }  // namespace bw::cli

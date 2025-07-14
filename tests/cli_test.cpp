@@ -1,12 +1,15 @@
 // The program as a whole: usage, help, versions and exit statuses.
 
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "bratticeworks/airway.hpp"
 #include "bratticeworks/table.hpp"
+#include "bratticeworks/version.hpp"
 #include "cli_support.hpp"
 
 using Catch::Matchers::ContainsSubstring;
@@ -90,5 +93,33 @@ TEST_CASE("the linings in the help match the table", "[cli]") {
         INFO(l.name);
         CHECK_THAT(r.out, ContainsSubstring(std::string(l.name) + " " +
                                             bw::fixed(l.friction_factor, 4).substr(0, 5)));
+    }
+}
+
+TEST_CASE("the version matches the one the build was configured with", "[cli]") {
+    auto r = run({"--version"});
+    CHECK(r.out == std::string("bratticeworks ") + bw::version + "\n");
+    CHECK(std::string(bw::version) == std::to_string(bw::version_major) + "." +
+                                          std::to_string(bw::version_minor) + "." +
+                                          std::to_string(bw::version_patch));
+    CHECK(bw::version_major == 0);
+    CHECK(bw::version_minor >= 2);
+}
+
+TEST_CASE("every JSON document says what wrote it", "[cli]") {
+    std::string stamp = std::string("{\n  \"generator\": \"bratticeworks ") + bw::version + "\",\n";
+    const char* curve = "degree = 2\n40 2640 280\n120 2960 440\n200 2000 600\n240 1040 680\n";
+    const char* survey = "[legs]\nE1 S1 S2 drop=25 quantity=42.5\n";
+    std::vector<std::pair<std::vector<std::string>, std::string>> runs{
+        {{"solve", "--json", "-"}, support::two_districts},
+        {{"check", "--json", "-"}, support::two_districts},
+        {{"scenario", "--json", "--change", "stop main", "-"}, support::two_districts},
+        {{"fan", "--json", "-"}, curve},
+        {{"survey", "--json", "-"}, survey},
+    };
+    for (const auto& [words, input] : runs) {
+        INFO(words[0]);
+        auto r = run(words, input);
+        CHECK_THAT(r.out, StartsWith(stamp));
     }
 }

@@ -54,7 +54,7 @@ TEST_CASE("solve prints natural ventilation where the shafts differ", "[cli]") {
 TEST_CASE("solve writes JSON", "[cli]") {
     auto r = run({"solve", "--json", "-"}, two_districts);
     REQUIRE(r.status == 0);
-    CHECK_THAT(r.out, StartsWith("{\n  \"network\": \"Holme Moss\",\n  \"iterations\": "));
+    CHECK_THAT(r.out, ContainsSubstring("\n  \"network\": \"Holme Moss\",\n  \"iterations\": "));
     CHECK_THAT(r.out, ContainsSubstring("\"id\": \"east\""));
     CHECK_THAT(r.out, ContainsSubstring("\"fixed\": 60,"));
     CHECK_THAT(r.out, ContainsSubstring("\"fan\": \"main\""));
@@ -200,7 +200,7 @@ TEST_CASE("scenario writes JSON", "[cli]") {
     auto r = run({"scenario", "--json", "--change", "stop main", "-"}, two_districts);
     INFO(r.out);
     REQUIRE(r.status == 0);
-    CHECK_THAT(r.out, StartsWith("{\n  \"network\": \"Holme Moss\",\n  \"airways\": ["));
+    CHECK_THAT(r.out, ContainsSubstring("\n  \"network\": \"Holme Moss\",\n  \"airways\": ["));
     CHECK_THAT(r.out, ContainsSubstring("\"id\": \"west\""));
     CHECK_THAT(r.out, ContainsSubstring("\"after\": null"));
     CHECK_THAT(r.out, ContainsSubstring("\"level\": \"warning\""));
@@ -239,10 +239,17 @@ TEST_CASE("solve prints the meshes it worked round", "[cli]") {
 TEST_CASE("check writes its findings as JSON", "[cli]") {
     auto r = run({"check", "--json", "-"}, two_districts);
     CHECK(r.status == 3);
-    CHECK_THAT(r.out, StartsWith("{\n  \"network\": \"Holme Moss\",\n  \"findings\": ["));
+    CHECK_THAT(r.out, ContainsSubstring("\n  \"network\": \"Holme Moss\",\n  \"findings\": ["));
     CHECK_THAT(r.out, ContainsSubstring("\"subject\": \"west\""));
     auto clean = run({"check", "--json", "--max-velocity", "8", "-"}, two_districts);
     CHECK(clean.status == 0);
     CHECK_THAT(clean.out, ContainsSubstring("\"findings\": []"));
     CHECK(run({"check", "--csv", "-"}, two_districts).status == 2);
+}
+
+TEST_CASE("check takes an efficiency limit", "[cli]") {
+    auto r = run({"check", "--max-velocity", "8", "--min-efficiency", "60", "-"}, two_districts);
+    CHECK(r.status == 3);
+    CHECK_THAT(r.out, ContainsSubstring("warning: main runs at 57% efficiency, below the 60%"));
+    CHECK(run({"check", "--min-efficiency", "100", "-"}, two_districts).status == 2);
 }

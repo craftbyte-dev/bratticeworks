@@ -179,3 +179,16 @@ TEST_CASE("velocity limits must leave room for the air", "[check]") {
     b.max_velocity.reset();
     CHECK_THROWS_AS(n.add_branch(b), bw::InputError);
 }
+
+TEST_CASE("a fan far from its best point is warned about", "[check]") {
+    // A stiff mine pushes the main fan up its curve to 150 m^3/s, where it is 0.6 efficient.
+    auto n = single_loop(0.02, 0.06, 0.02);
+    auto s = bw::solve(n);
+    CHECK_FALSE(about(bw::check(n, s), "main"));
+    bw::CheckLimits fussy;
+    fussy.min_efficiency = 0.9;
+    auto f = bw::check(n, s, fussy);
+    REQUIRE(about(f, "main"));
+    CHECK(about(f, "main")->level == Finding::Level::warning);
+    CHECK_THAT(about(f, "main")->message, ContainsSubstring("below the 90% expected"));
+}

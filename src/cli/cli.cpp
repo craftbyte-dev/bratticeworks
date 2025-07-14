@@ -40,7 +40,8 @@ constexpr std::array<Command, 17> commands{{
      "  --write FILE   write the calibrated network as a network file\n",
      calibrate_command},
     {"check", "look over a network and its solution for trouble",
-     "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] [--json] NETWORK",
+     "bratticeworks check [--min-velocity M/S] [--max-velocity M/S] [--min-efficiency PCT] "
+     "[--json] NETWORK",
      "Looks over the network for fans installed nowhere, junctions nothing reaches, airways\n"
      "with no resistance and airways entered twice. Unless one of those makes the network\n"
      "meaningless to solve, solves it and reports airways too slow or too fast, airways that\n"
@@ -50,6 +51,7 @@ constexpr std::array<Command, 17> commands{{
      "cannot be read or solved.\n\n"
      "  --min-velocity M/S   slowest air allowed where an airway's area is known; 0.25\n"
      "  --max-velocity M/S   fastest air allowed; 6\n"
+     "  --min-efficiency PCT a fan less efficient than this is warned about; 50\n"
      "  --json               write the findings as JSON\n",
      check_command},
     {"diesel", "work out the air a diesel fleet needs",

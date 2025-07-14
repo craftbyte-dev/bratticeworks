@@ -51,6 +51,7 @@ int fan_command(Args& args, Streams& io) {
     if (format == Format::json) {
         JsonWriter w(io.out);
         w.begin_object()
+            .field("generator", generator())
             .field("points", static_cast<int>(curve.points().size()))
             .field("rms_error", curve.rms_error())
             .field("speed_ratio", curve.speed_ratio())

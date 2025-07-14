@@ -6,6 +6,7 @@
 #include "bratticeworks/lines.hpp"
 #include "bratticeworks/network_reader.hpp"
 #include "bratticeworks/table.hpp"
+#include "bratticeworks/version.hpp"
 
 namespace bw::cli {
 
@@ -59,6 +60,10 @@ std::string percent(const std::optional<double>& e) {
 
 std::string section_text(const airway::Section& s) {
     return std::format("area {} per {}", fixed(s.area, 3), fixed(s.perimeter, 3));
+}
+
+std::string generator() {
+    return std::string("bratticeworks ") + bw::version;
 }
 
 }  // namespace bw::cli

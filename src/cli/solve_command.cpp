@@ -180,7 +180,7 @@ Table junction_table(const Network& n, const Solution& s, const Display& u = {})
 void write_json(const Network& n, const Solution& s, std::ostream& out) {
     JsonWriter w(out);
     w.begin_object();
-    w.field("network", n.name).field("iterations", s.iterations);
+    w.field("generator", generator()).field("network", n.name).field("iterations", s.iterations);
     w.key("airways").begin_array();
     for (std::size_t i = 0; i < n.branches().size(); ++i) {
         const auto& b = n.branch(i);

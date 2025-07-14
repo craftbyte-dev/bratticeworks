@@ -10,9 +10,10 @@ namespace bw {
 
 /// Limits a solved network is held to.
 struct CheckLimits {
-    double min_velocity = 0.25;  ///< m/s below which an airway is taken as stagnant
-    double max_velocity = 6.0;   ///< m/s above which dust lifts and travel is unpleasant
-    double still = 0.05;         ///< m^3/s below which an airway carries no air worth naming
+    double min_velocity = 0.25;   ///< m/s below which an airway is taken as stagnant
+    double max_velocity = 6.0;    ///< m/s above which dust lifts and travel is unpleasant
+    double still = 0.05;          ///< m^3/s below which an airway carries no air worth naming
+    double min_efficiency = 0.5;  ///< a fan less efficient than this wastes its power
 };
 
 /// Something about a solved network the engineer should look at.
@@ -29,7 +30,8 @@ struct Finding {
 ///   own limits, as a shaft or a belt road may have, take the place of the usual ones
 /// - airways carrying almost nothing, and airways running backwards to how they were drawn
 /// - junctions only one airway reaches, which no air can pass through
-/// - fans running stalled or off the end of their curves
+/// - fans running stalled or off the end of their curves, or so far from their best point that
+///   they waste power, where their curves give it
 /// - fixed quantities the split cannot pass without a booster fan
 /// - air going round a closed loop underground without reaching the surface, which a fan in the
 ///   loop would recirculate

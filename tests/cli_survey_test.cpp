@@ -164,7 +164,7 @@ double json_number(const std::string& doc, const std::string& key) {
 TEST_CASE("fan writes JSON", "[cli]") {
     auto r = run({"fan", "--json", "--resistance", "0.05", "--duty", "180:1620", "-"}, fan_curve);
     REQUIRE(r.status == 0);
-    CHECK_THAT(r.out, StartsWith("{\n  \"points\": 4,"));
+    CHECK_THAT(r.out, ContainsSubstring("\n  \"points\": 4,"));
     CHECK_THAT(r.out, ContainsSubstring("\"stall_quantity\": "));
     CHECK(json_number(r.out, "operating_quantity") == Catch::Approx(200.0).epsilon(1e-9));
     CHECK(json_number(r.out, "speed_for_duty") == Catch::Approx(0.9).epsilon(1e-9));
@@ -181,7 +181,8 @@ TEST_CASE("calibrate reads one of its files at most from standard input", "[cli]
 TEST_CASE("survey writes JSON", "[cli]") {
     auto r = run({"survey", "--json", "-"}, survey_sheet);
     REQUIRE(r.status == 0);
-    CHECK_THAT(r.out, StartsWith("{\n  \"name\": \"East side\",\n  \"date\": \"2025-04-12\","));
+    CHECK_THAT(r.out,
+               ContainsSubstring("\n  \"name\": \"East side\",\n  \"date\": \"2025-04-12\","));
     CHECK_THAT(r.out, ContainsSubstring("\"airway\": \"E1\""));
     CHECK_THAT(r.out, ContainsSubstring("\"friction_factor\": null"));
     CHECK_THAT(r.out, ContainsSubstring("\"station\": \"S2\""));

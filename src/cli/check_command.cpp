@@ -11,6 +11,11 @@ int check_command(Args& args, Streams& io) {
     CheckLimits limits;
     limits.min_velocity = args.number("min-velocity").value_or(limits.min_velocity);
     limits.max_velocity = args.number("max-velocity").value_or(limits.max_velocity);
+    limits.min_efficiency =
+        args.number("min-efficiency").value_or(limits.min_efficiency * 100.0) / 100.0;
+    if (!(limits.min_efficiency >= 0 && limits.min_efficiency < 1)) {
+        throw UsageError("--min-efficiency is a percentage below 100");
+    }
     if (!(limits.min_velocity >= 0) || !(limits.max_velocity > limits.min_velocity)) {
         throw UsageError("the velocity limits must be at least zero, lowest first");
     }
@@ -35,7 +40,11 @@ int check_command(Args& args, Streams& io) {
                                [](const Finding& f) { return f.level != Finding::Level::note; });
     if (format == Format::json) {
         JsonWriter w(io.out);
-        w.begin_object().field("network", n.name).key("findings").begin_array();
+        w.begin_object()
+            .field("generator", generator())
+            .field("network", n.name)
+            .key("findings")
+            .begin_array();
         for (const auto& f : findings) {
             w.begin_object()
                 .field("level", level_name(f.level))

@@ -72,7 +72,7 @@ void print_fans(const Network& before, const Solution& s0, const Network& after,
 void write_json(const Network& before, const Solution& s0, const Network& after, const Solution& s1,
                 std::ostream& out) {
     JsonWriter w(out);
-    w.begin_object().field("network", before.name);
+    w.begin_object().field("generator", generator()).field("network", before.name);
     w.key("airways").begin_array();
     for (const auto& d : scenario::compare(before, s0, after, s1)) {
         w.begin_object()
