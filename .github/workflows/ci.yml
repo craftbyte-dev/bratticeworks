@@ -105,6 +105,15 @@ jobs:
           for changes in examples/beacon-hill/scenarios/*.txt; do
             $bin scenario --changes "$changes" $mine
           done
+          $bin solve --newton --meshes $mine
+          $bin summary $mine
+          $bin sensitivity --target FACE $mine
+          $bin calibrate --write build/calibrated.ini $mine examples/beacon-hill/march-2025-survey.ini
+          $bin solve build/calibrated.ini
+          $bin survey --csv examples/beacon-hill/march-2025-survey.ini > build/survey.csv
+          $bin scenario --csv --changes examples/beacon-hill/scenarios/reverse-main-fan.txt $mine > build/reverse.csv
+          $bin fan --duty 230:2600 --json examples/beacon-hill/curves/main-fan.txt
+          $bin mix --stream 30:10:7 --stream 10:30:25
           $bin fan --resistance 0.04 examples/beacon-hill/curves/main-fan.txt
           $bin solve --imperial --junctions examples/kestrel/kestrel.ini
           $bin check --max-velocity 20 examples/kestrel/kestrel.ini

@@ -186,5 +186,16 @@ TEST_CASE("survey writes JSON", "[cli]") {
     CHECK_THAT(r.out, ContainsSubstring("\"airway\": \"E1\""));
     CHECK_THAT(r.out, ContainsSubstring("\"friction_factor\": null"));
     CHECK_THAT(r.out, ContainsSubstring("\"station\": \"S2\""));
-    CHECK(run({"survey", "--csv", "-"}, survey_sheet).status == 2);
+    CHECK(run({"survey", "--csv", "--json", "-"}, survey_sheet).status == 2);
+}
+
+TEST_CASE("survey writes its legs as comma separated values", "[cli]") {
+    auto r = run({"survey", "--csv", "-"}, survey_sheet);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("airway,from,to,m3/s,Pa,kg/m3,Ns2/m8,at 1.2,k,m/s\n"));
+    CHECK_THAT(r.out,
+               ContainsSubstring("\nE1,S1,S2,42.50,25.0,1.200,0.01384,0.01384,0.0137,2.12\n"));
+    CHECK_THAT(r.out, !ContainsSubstring("East side"));
+    CHECK_THAT(r.out, !ContainsSubstring("balance"));
+    CHECK(run({"survey", "--csv", "--airways", "-"}, survey_sheet).status == 2);
 }

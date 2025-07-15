@@ -24,9 +24,16 @@ std::string draw(const bw::Network& n, const bw::Solution* s, bw::SchematicStyle
 
 TEST_CASE("names and labels are quoted for DOT", "[schematic]") {
     CHECK(bw::dot_quote("E5") == "\"E5\"");
-    CHECK(bw::dot_quote(R"(say "no" \ here)") == R"("say \"no\" \\ here")");
-    CHECK(bw::dot_label({"E5", "42.0 m3/s"}) == R"("E5\n42.0 m3/s")");
-    CHECK(bw::dot_label({R"(a\b)"}) == R"("a\\b")");
+    // MSVC cannot pass raw strings holding quotes and backslashes through Catch's macros, so
+    // they are named first.
+    const std::string awkward = R"(say "no" \ here)";
+    const std::string awkward_quoted = R"("say \"no\" \\ here")";
+    const std::string two_lines = R"("E5\n42.0 m3/s")";
+    const std::string slash = R"(a\b)";
+    const std::string slash_quoted = R"("a\\b")";
+    CHECK(bw::dot_quote(awkward) == awkward_quoted);
+    CHECK(bw::dot_label({"E5", "42.0 m3/s"}) == two_lines);
+    CHECK(bw::dot_label({slash}) == slash_quoted);
     CHECK(bw::dot_label({}) == "\"\"");
 }
 

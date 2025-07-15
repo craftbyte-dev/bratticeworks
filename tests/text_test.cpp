@@ -113,9 +113,11 @@ TEST_CASE("tokens keep quoted values together", "[text]") {
     CHECK(t[0] == "E5");
     CHECK(t[4] == "section=rect 5.0x4.2");
     CHECK(t[5] == "note=past the  sump");
-    CHECK(text::tokens(R"(a "" b)") == std::vector<std::string>{"a", "", "b"});
+    const std::string empty_quotes = R"(a "" b)";
+    CHECK(text::tokens(empty_quotes) == std::vector<std::string>{"a", "", "b"});
     CHECK(text::tokens("   ").empty());
-    CHECK_THROWS_AS(text::tokens(R"(note="never closed)"), bw::InputError);
+    const std::string unclosed = R"(note="never closed)";
+    CHECK_THROWS_AS(text::tokens(unclosed), bw::InputError);
 }
 
 TEST_CASE("rows split at commas or at whitespace", "[text]") {

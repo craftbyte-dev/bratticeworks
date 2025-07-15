@@ -116,9 +116,8 @@ void write_json(const Network& before, const Solution& s0, const Network& after,
 int scenario_command(Args& args, Streams& io) {
     bool all = args.flag("all");
     auto format = take_format(args);
-    if (format == Format::csv) {
-        throw UsageError("--csv is not offered here");
-    }
+    // A spreadsheet wants every airway, so CSV leaves none out.
+    all = all || format == Format::csv;
     double threshold = args.number("threshold").value_or(5.0);
     auto changes = changes_from(args);
     auto files = args.finish(1, 1);
@@ -138,9 +137,6 @@ int scenario_command(Args& args, Streams& io) {
         return 0;
     }
 
-    io.out << std::format("{} after {}, with the regulators left as set\n\n",
-                          network.name.empty() ? "The network" : network.name,
-                          count(changes.size(), "change"));
     Table t;
     t.column("airway", Table::Align::left)
         .column("before")
@@ -163,6 +159,13 @@ int scenario_command(Args& args, Streams& io) {
         t.row({id_of(network, d.branch), fixed(d.before, 2), fixed(d.after, 2),
                fixed(d.change(), 2), fixed_or_dash(pct, 1), d.reversed() ? "reversed" : ""});
     }
+    if (format == Format::csv) {
+        t.print_csv(io.out);
+        return 0;
+    }
+    io.out << std::format("{} after {}, with the regulators left as set\n\n",
+                          network.name.empty() ? "The network" : network.name,
+                          count(changes.size(), "change"));
     t.print(io.out);
     if (hidden > 0) {
         io.out << std::format("  and {} that changed by less than {}%\n", count(hidden, "airway"),

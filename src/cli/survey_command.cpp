@@ -12,8 +12,8 @@ namespace bw::cli {
 int survey_command(Args& args, Streams& io) {
     bool airways = args.flag("airways");
     auto format = take_format(args);
-    if (format == Format::csv) {
-        throw UsageError("--csv is not offered here");
+    if (format == Format::csv && airways) {
+        throw UsageError("--airways and --csv cannot be given together");
     }
     double tolerance = args.number("tolerance").value_or(5.0);
     if (!(tolerance > 0)) {
@@ -71,9 +71,6 @@ int survey_command(Args& args, Streams& io) {
         }
         return 0;
     }
-    if (!survey.name.empty()) {
-        io.out << survey.name << (survey.date.empty() ? "" : ", " + survey.date) << "\n\n";
-    }
     Table t;
     t.column("airway", Table::Align::left)
         .column("from", Table::Align::left)
@@ -91,6 +88,14 @@ int survey_command(Args& args, Streams& io) {
                fixed(survey.density_of(l), 3), fixed(r.resistance, 5),
                fixed(r.standard_resistance, 5), fixed_or_dash(r.friction_factor, 4),
                fixed_or_dash(r.velocity, 2)});
+    }
+    if (format == Format::csv) {
+        // One row a leg, ready for a spreadsheet; the balances are a summary, not data.
+        t.print_csv(io.out);
+        return 0;
+    }
+    if (!survey.name.empty()) {
+        io.out << survey.name << (survey.date.empty() ? "" : ", " + survey.date) << "\n\n";
     }
     t.print(io.out);
     auto balances = balance(survey);

@@ -135,7 +135,8 @@ constexpr std::array<Command, 17> commands{{
      "  --pressure PA       the barometric pressure at the junction; 101325 by default\n",
      mix_command},
     {"scenario", "see where the air goes when something changes",
-     "bratticeworks scenario [--change CHANGE]... [--changes FILE] [--all] [--json] NETWORK",
+     "bratticeworks scenario [--change CHANGE]... [--changes FILE] [--all] [--json | --csv] "
+     "NETWORK",
      "Solves the network, leaves every regulator at the opening it was set to, makes the\n"
      "changes and solves again. Prints the airways whose air moved, the fans before and after\n"
      "and anything the check finds in the new state, and exits with 3 when that is a problem.\n"
@@ -152,7 +153,8 @@ constexpr std::array<Command, 17> commands{{
      "  --threshold PCT       the smallest change worth printing; 5 by default\n"
      "  --all                 print every airway\n"
      "  --json                write every airway before and after, the fans and the findings\n"
-     "                        as JSON\n",
+     "                        as JSON\n"
+     "  --csv                 write every airway before and after as comma separated values\n",
      scenario_command},
     {"schematic", "draw the network as a Graphviz graph",
      "bratticeworks schematic [--unsolved] [--down] [--out FILE] NETWORK",
@@ -214,7 +216,7 @@ constexpr std::array<Command, 17> commands{{
      "a mine with one main fan its resistance and equivalent orifice.\n",
      summary_command},
     {"survey", "reduce a pressure survey to resistances",
-     "bratticeworks survey [--airways] [--tolerance PCT] [--json] SURVEY",
+     "bratticeworks survey [--airways] [--tolerance PCT] [--json | --csv] SURVEY",
      "Reduces each leg of a gauge and tube or barometer survey to its resistance, at the\n"
      "density it was measured in and at standard density, and to the friction factor of the\n"
      "Atkinson equation where its length and section were measured. Then checks that the\n"
@@ -222,7 +224,8 @@ constexpr std::array<Command, 17> commands{{
      "by more than the tolerance.\n\n"
      "  --airways         print the legs as airway lines for a network file instead\n"
      "  --tolerance PCT   how far a station may be out of balance; 5 percent by default\n"
-     "  --json            write the legs and the balances as JSON\n",
+     "  --json            write the legs and the balances as JSON\n"
+     "  --csv             write the legs as comma separated values\n",
      survey_command},
 }};
 

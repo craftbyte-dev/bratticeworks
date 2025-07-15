@@ -155,3 +155,16 @@ TEST_CASE("a calibrated network is written out and reads back", "[examples]") {
                                  path("beacon-hill/march-2025-survey.ini")});
     CHECK(nowhere.status == 1);
 }
+
+TEST_CASE("the Beacon Hill reversal writes a full comparison", "[examples]") {
+    auto r = support::run({"scenario", "--csv", "--changes",
+                           path("beacon-hill/scenarios/reverse-main-fan.txt"),
+                           path("beacon-hill/beacon-hill.ini")});
+    REQUIRE(r.status == 0);
+    // A header and one row for each of the 21 airways, every one of them reversed.
+    auto lines = bw::text::lines(r.out);
+    CHECK(lines.size() == 22);
+    for (std::size_t i = 1; i < lines.size(); ++i) {
+        CHECK(lines[i].text.ends_with(",reversed"));
+    }
+}

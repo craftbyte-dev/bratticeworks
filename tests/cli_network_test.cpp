@@ -204,7 +204,9 @@ TEST_CASE("scenario writes JSON", "[cli]") {
     CHECK_THAT(r.out, ContainsSubstring("\"id\": \"west\""));
     CHECK_THAT(r.out, ContainsSubstring("\"after\": null"));
     CHECK_THAT(r.out, ContainsSubstring("\"level\": \"warning\""));
-    CHECK(run({"scenario", "--csv", "--change", "stop main", "-"}, two_districts).status == 2);
+    CHECK(
+        run({"scenario", "--csv", "--json", "--change", "stop main", "-"}, two_districts).status ==
+        2);
 }
 
 TEST_CASE("scenario shows every airway reversed when the main fan is", "[cli]") {
@@ -252,4 +254,16 @@ TEST_CASE("check takes an efficiency limit", "[cli]") {
     CHECK(r.status == 3);
     CHECK_THAT(r.out, ContainsSubstring("warning: main runs at 57% efficiency, below the 60%"));
     CHECK(run({"check", "--min-efficiency", "100", "-"}, two_districts).status == 2);
+}
+
+TEST_CASE("scenario writes every airway as comma separated values", "[cli]") {
+    auto r = run({"scenario", "--csv", "--change", "resistance east 0.12", "-"}, two_districts);
+    INFO(r.out);
+    REQUIRE(r.status == 0);
+    CHECK_THAT(r.out, StartsWith("airway,before,after,change,%,note\n"));
+    // Even the airways that hardly moved are there.
+    for (const char* id : {"\ndown,", "\nwest,", "\neast,", "\nup,"}) {
+        CHECK_THAT(r.out, ContainsSubstring(id));
+    }
+    CHECK_THAT(r.out, !ContainsSubstring("regulators left as set"));
 }
